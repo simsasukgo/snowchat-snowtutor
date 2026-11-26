@@ -1,0 +1,7 @@
+subject=$(head -n 1 "$1")
+if ! printf '%s
+' "$subject" | grep -Eq '^(feat|fix|refactor|docs|test|chore|build|ci|style|perf|revert): [^[:space:]]'; then
+  printf '%s
+' '커밋 형식은 type: 변경 요약입니다. 예: docs: 실행 방법 정리' >&2
+  exit 1
+fi
