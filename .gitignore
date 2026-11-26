@@ -1,0 +1,17 @@
+node_modules
+.next
+.env
+.env.local
+next-env.d.ts
+test-results/
+notion-docs/
+app/api/doc/
+lib/fixed.ts
+lib/spec.ts
+tsconfig.tsbuildinfo
+test-results/
+notion-docs/
+app/api/doc/
+lib/fixed.ts
+lib/spec.ts
+tsconfig.tsbuildinfo
