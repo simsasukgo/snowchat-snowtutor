@@ -1,0 +1,7 @@
+while read -r local_ref local_oid remote_ref remote_oid; do
+  if [ "$remote_ref" = refs/heads/main ]; then
+    printf '%s
+' 'main으로 직접 푸시할 수 없습니다. PR을 올려 주세요.' >&2
+    exit 1
+  fi
+done
