@@ -1,0 +1,18 @@
+name: "버그"
+description: "버그 작업을 등록합니다."
+title: "fix: "
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: "현재 동작과 기대 동작"
+      description: "재현 순서, 대표 입력과 기대 결과를 적어 주세요. 계획표 과업 ID가 있으면 함께 적어 주세요."
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: "완료 기준"
+      description: "리뷰어가 확인할 동작과 확인 방법을 적어 주세요."
+    validations:
+      required: true
