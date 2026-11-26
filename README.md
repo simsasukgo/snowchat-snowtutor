@@ -64,6 +64,8 @@ SNOWCHAT API Gateway(OpenAI 호환)를 서버에서 호출합니다.
 
 ## 협업 규칙
 
+`npm ci`가 Husky 훅을 설치합니다. 커밋 메시지와 스테이징된 변경의 공백 오류를 검사하고, 로컬 `main` 커밋과 원격 `main` 직접 푸시를 차단합니다. PR 리뷰는 GitHub에서 진행합니다.
+
 1. 이슈에서 과업 ID, 범위, 완료 기준을 합의합니다. 최신 `main`에서 `<type>/<짧은-설명>` 브랜치를 만듭니다.
 2. `main`은 PR을 통해서만 변경합니다. 작성자 외 팀원 1명의 리뷰를 받고, 변경에 맞는 검증을 거쳐 병합합니다.
 3. 커밋은 `type: 변경 요약`으로 작성합니다. 예: `feat: 검산 불일치 시 교수 확인 요청`. 유형은 `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `build`, `ci`, `style`, `perf`, `revert`를 사용합니다.
@@ -85,12 +87,12 @@ SNOWCHAT API Gateway(OpenAI 호환)를 서버에서 호출합니다.
 ## 실행
 
 ```bash
-npm install
-cp .env.example .env.local   # SNOWCHAT_API_KEY에 본인 키 입력. 비워 두면 모의 모드
+npm ci
 npm run dev -- -p 3111       # http://localhost:3111
 ```
 
-- 키 발급: SNOWCHAT > API Gateway > API 키 생성. 키는 `.env.local`에만 두고 커밋하지 않습니다.
+- 실제 API를 쓰려면 SNOWCHAT > API Gateway > API 키 생성에서 키를 발급받고 로컬 `.env.local`에 `SNOWCHAT_API_KEY`를 설정합니다. 모의 모드는 별도 환경 파일 없이 실행할 수 있습니다.
+- 필요할 때만 `.env.local`에서 `SNOWCHAT_BASE_URL`, `MODEL_FAST`, `MODEL_DEEP`, `TUTORLAB_ACCESS_CODE`를 설정합니다. 실제 키와 접근 코드는 커밋하지 않습니다.
 - 모의 모드: 키가 없으면 미리 써 둔 예시 응답으로 화면 흐름만 확인합니다. 실제 모델 출력이 아닙니다.
 - 모델은 `MODEL_FAST`(정책 추출·가상 튜터), `MODEL_DEEP`(설계서·검증 세트·판정)로 바꿉니다.
 - 배포할 때 `TUTORLAB_ACCESS_CODE`를 설정하면 그 코드를 입력한 사람만 쓸 수 있습니다. 설정하지 않으면 주소를 아는 누구나 크레딧을 쓸 수 있습니다.
