@@ -1,0 +1,6 @@
+if [ "$(git branch --show-current)" = main ]; then
+  printf '%s
+' '작업 브랜치에서 커밋하고 PR을 올려 주세요.' >&2
+  exit 1
+fi
+git diff --cached --check
