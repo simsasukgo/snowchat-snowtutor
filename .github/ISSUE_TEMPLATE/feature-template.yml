@@ -1,0 +1,18 @@
+name: "기능 추가"
+description: "기능 추가 작업을 등록합니다."
+title: "feat: "
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: "필요한 기능과 배경"
+      description: "교수자나 학생이 어떤 흐름에서 사용할지 적어 주세요. 계획표 과업 ID가 있으면 함께 적어 주세요."
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: "완료 기준"
+      description: "리뷰어가 확인할 동작과 확인 방법을 적어 주세요."
+    validations:
+      required: true
