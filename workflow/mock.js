@@ -1,0 +1,187 @@
+// 모의 응답 — API 키 없이 워크플로우 흐름(분기·조립·수정)을 확인하기 위한 것이다. 모델 품질 측정이 아니다.
+// 샘플 S-1~S-3(회의록 9장, 검산 완료)의 기준 단계표를 쓴다. 결과에는 항상 "모의" 표시가 붙는다.
+const { same } = require('./values');
+const { assembleBundle } = require('./assemble');
+
+const SAMPLES = [
+  {
+    id: 'S-1',
+    match: /유병률/,
+    course: '확률과 통계',
+    type: 'calculation',
+    text: '어떤 질병의 유병률은 1%이다. 검사는 질병이 있으면 99% 확률로 양성, 없으면 95% 확률로 음성이다. 검사가 양성일 때 실제로 질병이 있을 확률은?',
+    final_answer: '1/6 (약 16.7%)',
+    steps: [
+      { goal: '질병이 있으면서 양성일 확률', question: '질병이 있으면서 검사가 양성일 확률은 얼마일까요?', expected: '0.0099', accept: ['0.99%', '0.01×0.99'], common_mistakes: [{ wrong: '0.99', diagnosis: '조건부 확률과 결합 확률 혼동', hint: '질병이 있을 확률 1%도 함께 곱했나요?' }], hints: ['질병이 있을 확률은 얼마였나요?', '두 사건이 함께 일어날 확률은 어떻게 구할까요?', '유병률과 양성 확률을 어떻게 결합하면 될까요?'] },
+      { goal: '질병이 없는데 양성일 확률', question: '질병이 없는데 검사가 양성일 확률은 얼마일까요?', expected: '0.0495', accept: ['4.95%', '0.99×0.05'], common_mistakes: [{ wrong: '0.05', diagnosis: '질병이 없을 확률을 곱하지 않음', hint: '질병이 없을 확률은 얼마이고, 그것도 곱했나요?' }], hints: ['질병이 없을 확률은 얼마인가요?', '질병이 없을 때 양성이 나올 확률은 얼마인가요?', '두 확률을 함께 일어나는 경우로 결합해 보세요.'] },
+      { goal: '양성이 나올 전체 확률', question: '검사가 양성으로 나올 전체 확률은 얼마일까요?', expected: '0.0594', accept: ['5.94%', '0.0099+0.0495'], common_mistakes: [{ wrong: '0.0099', diagnosis: '거짓 양성 누락', hint: '질병이 없는데 양성이 나오는 경우도 더했나요?' }], hints: ['양성이 나오는 경우는 몇 가지인가요?', '앞의 두 단계 값을 어떻게 합칠까요?', '두 경우는 동시에 일어나지 않으니 더하면 됩니다. 값을 더해 보세요.'] },
+      { goal: '양성일 때 실제 질병일 확률', question: '검사가 양성일 때 실제로 질병이 있을 확률은 얼마일까요?', expected: '1/6', accept: ['약 16.7%', '0.1667'], common_mistakes: [{ wrong: '99%', diagnosis: 'P(양성|질병)과 P(질병|양성) 혼동', hint: "지금 구하는 것은 '양성일 때' 질병일 확률이에요. 분모는 무엇이어야 할까요?" }], hints: ['조건부 확률의 분모는 무엇인가요?', '1단계 값을 3단계 값으로 나누는 구조예요.', '두 값을 나눈 뒤 기약분수로 나타내 보세요.'] },
+    ],
+  },
+  {
+    id: 'S-2',
+    match: /동전\s*1/,
+    course: '알고리즘',
+    type: 'calculation',
+    text: '동전 1원, 3원, 4원을 무제한으로 쓸 수 있다. 10원을 만드는 데 필요한 최소 동전 개수는?',
+    final_answer: '3개 (3+3+4)',
+    steps: [
+      { goal: '3원을 만드는 최소 개수', question: 'dp[3], 즉 3원을 만드는 최소 동전 개수는 몇 개일까요?', expected: '1', accept: ['1개'], common_mistakes: [{ wrong: '3', diagnosis: '1원만 사용', hint: '3원짜리 동전이 있지 않나요?' }], hints: ['쓸 수 있는 동전 중 3원과 같은 것이 있나요?', '동전 하나로 만들 수 있는 금액을 먼저 떠올려 보세요.', '3원짜리 동전 하나면 어떻게 될까요?'] },
+      { goal: '6원을 만드는 최소 개수', question: 'dp[6], 즉 6원을 만드는 최소 동전 개수는 몇 개일까요?', expected: '2', accept: ['2개'], common_mistakes: [{ wrong: '3', diagnosis: '큰 동전부터 고르는 탐욕(4+1+1)', hint: '4원부터 쓰지 않는 조합도 따져 봤나요?' }], hints: ['6원을 만드는 조합을 몇 가지 적어 보세요.', 'dp[6] = 1 + min(dp[5], dp[3], dp[2])로 생각해 보세요.', 'dp[3]을 쓰는 경우 동전이 몇 개 필요한지 세어 보세요.'] },
+      { goal: '7원을 만드는 최소 개수', question: 'dp[7], 즉 7원을 만드는 최소 동전 개수는 몇 개일까요?', expected: '2', accept: ['2개'], common_mistakes: [{ wrong: '3', diagnosis: '1원을 포함한 조합만 고려', hint: '3원과 4원을 함께 쓰면 어떻게 될까요?' }], hints: ['7원을 3원과 4원으로 나눌 수 있을까요?', 'dp[7] = 1 + min(dp[6], dp[4], dp[3])입니다.', 'dp[4]와 dp[3] 중 작은 값에 1을 더해 보세요.'] },
+      { goal: '10원을 만드는 최소 개수', question: 'dp[10], 즉 10원을 만드는 최소 동전 개수는 몇 개일까요?', expected: '3', accept: ['3개', '3+3+4'], common_mistakes: [{ wrong: '4', diagnosis: '큰 동전부터 고르는 탐욕(4+4+1+1)', hint: '4원을 두 번 쓰지 않는 조합도 확인했나요?' }], hints: ['dp[10]은 어떤 이전 값들로 구할 수 있나요?', 'dp[10] = 1 + min(dp[9], dp[7], dp[6])입니다.', 'dp[9], dp[7], dp[6] 중 가장 작은 값을 고르고 1을 더해 보세요.'] },
+    ],
+  },
+  {
+    id: 'S-3',
+    match: /이진\s*탐색|이진탐색/,
+    course: '자료구조',
+    type: 'trace',
+    text: '정렬된 배열 [2, 5, 8, 12, 16, 23, 38, 56, 72, 91] (인덱스는 0부터)에서 이진 탐색으로 23을 찾는다. lo=0, hi=9에서 시작하고 mid = (lo+hi)를 2로 나눈 몫이다. 비교하는 원소를 순서대로 쓰시오.',
+    final_answer: '16 → 56 → 23',
+    steps: [
+      { goal: '첫 번째 비교 원소', question: 'lo=0, hi=9일 때 처음 비교하는 원소는 무엇일까요?', expected: '16', accept: ['a[4]', '인덱스 4'], common_mistakes: [{ wrong: '23', diagnosis: '중간값을 올림으로 계산', hint: '(0+9)를 2로 나눈 몫은 몇인가요?' }], hints: ['mid는 어떻게 계산하나요?', '(lo+hi)를 2로 나눈 몫을 구해 보세요.', '그 인덱스에 있는 원소를 배열에서 찾아보세요.'] },
+      { goal: '두 번째 비교 원소', question: '첫 비교 뒤 범위를 좁혔을 때 두 번째로 비교하는 원소는 무엇일까요?', expected: '56', accept: ['a[7]', '인덱스 7'], common_mistakes: [{ wrong: '38', diagnosis: 'lo를 mid+1이 아니라 mid로 갱신', hint: '16보다 크니 lo는 어디로 옮겨야 할까요?' }], hints: ['23은 16보다 큰가요, 작은가요?', 'lo를 mid+1로 옮긴 뒤 mid를 다시 계산하세요.', '(5+9)를 2로 나눈 몫의 인덱스를 확인하세요.'] },
+      { goal: '세 번째 비교 원소와 전체 비교 순서', question: '세 번째로 비교하는 원소를 찾은 뒤, 비교한 원소를 처음부터 순서대로 쓰면 무엇일까요?', expected: '16 → 56 → 23', accept: ['16, 56, 23', '16 56 23'], common_mistakes: [{ wrong: '16 → 56 → 38', diagnosis: '중간값을 올림으로 계산', hint: '(5+6)을 2로 나눈 몫은 몇인가요?' }], hints: ['56보다 작으니 hi는 어디로 옮겨야 할까요?', 'hi를 mid-1로 옮긴 뒤 mid를 다시 계산하세요.', '(lo+hi)를 2로 나눈 몫의 인덱스에 있는 원소를 확인한 뒤, 앞의 두 원소 뒤에 이어 쓰세요.'] },
+    ],
+  },
+];
+
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const findSample = (text) => SAMPLES.find((s) => s.match.test(String(text ?? '')));
+
+function planOf(sample, no) {
+  return { no, final_answer: sample.final_answer, steps: sample.steps.map((s, i) => ({ id: i + 1, ...clone(s) })) };
+}
+
+/* ---------------- 분류 ---------------- */
+function classify({ message, history }) {
+  const m = String(message);
+  const lastBot = [...history].reverse().find((h) => h.role === 'tutorlab')?.text || '';
+  if (/자동\s*점검|테스트해/.test(m)) return { category: 'auto_check' };
+  if (findSample(m)) return { category: 'new_input' };
+  if (/정답 확인이 필요|확인할 것이 있습니다/.test(lastBot)) return { category: 'confirm' };
+  if (/단계|힌트|빼|바꿔|정답 알려줘도|확인 질문 없이/.test(m) && /붙여넣기 묶음/.test(lastBot)) return { category: 'revise' };
+  if (/문제|과제/.test(m)) return { category: 'new_input' };
+  return { category: 'other' };
+}
+
+/* ---------------- P1 ---------------- */
+function intentFrom(text) {
+  const t = String(text);
+  const intent = { final_answer_policy: 'never', after_hints_policy: 'show_step_and_check', explain_check: true, hint_strength: 'normal', focus_note: '' };
+  const used = new Set(['final_answer_policy', 'after_hints_policy', 'explain_check', 'hint_strength']);
+  if (/다 풀면.*(정답|답).*(알려|공개)/.test(t)) (intent.final_answer_policy = 'after_all_steps'), used.delete('final_answer_policy');
+  if (/끝까지 답.*(주지|말하지)/.test(t)) (intent.after_hints_policy = 'never_reveal'), used.delete('after_hints_policy');
+  if (/확인 질문 없이/.test(t)) (intent.explain_check = false), used.delete('explain_check');
+  if (/최소한|스스로/.test(t)) (intent.hint_strength = 'light'), used.delete('hint_strength');
+  if (/친절|자세히/.test(t)) (intent.hint_strength = 'strong'), used.delete('hint_strength');
+  const f = t.match(/([^.\n]*헷갈[^.\n]*)/);
+  if (f) intent.focus_note = f[1].trim();
+  return { intent, defaults_used: [...used] };
+}
+
+function answerIn(text) {
+  const t = String(text);
+  const seq = t.match(/\d+\s*(?:→|->)\s*\d+(?:\s*(?:→|->)\s*\d+)*/);
+  if (seq) return seq[0].replace(/\s*->\s*/g, ' → ');
+  const m = t.match(/(?:정답|답)\s*(?:은|는|:)?\s*(\d+\s*\/\s*\d+|\d+(?:\.\d+)?\s*(?:%|개)?)/);
+  return m ? m[1].trim() : null;
+}
+
+function p1({ message, history }) {
+  const profTexts = [...history.filter((h) => h.role === 'professor').map((h) => h.text), message];
+  const all = profTexts.join('\n');
+  const found = [];
+  for (const s of SAMPLES) {
+    const src = profTexts.find((x) => s.match.test(x));
+    if (!src) continue;
+    const no = Number((src.match(/(\d+)\s*번(?!\s*문제\s*시작)/) || [])[1]) || found.length + 1;
+    found.push({ sample: s, src, no: found.some((f) => f.no === no) ? found.length + 1 : no });
+  }
+  const { intent, defaults_used } = intentFrom(all);
+  if (!found.length) {
+    const q = ['튜터로 만들 문제 원문을 붙여 주세요. 정답도 함께 적어 주시면 더 정확합니다.'];
+    return { course: /확통/.test(all) ? '확률과 통계' : null, problems: [], intent, defaults_used, questions: q, route: 'ask', questions_text: `1. ${q[0]}` };
+  }
+  const lastBot = [...history].reverse().find((h) => h.role === 'tutorlab')?.text || '';
+  const confirming = /정답 확인이 필요/.test(lastBot);
+  const problems = found.map(({ sample, src, no }) => {
+    let given = answerIn(src === message ? message : src);
+    if (confirming) {
+      const line = lastBot.split('\n').find((l) => l.startsWith(`- ${no}번`));
+      if (line) {
+        const fromMsg = answerIn(message) || (message.match(/\d+\s*\/\s*\d+|\d+\s*(?:→|->)[\d\s→>-]+/) || [])[0];
+        if (fromMsg) given = fromMsg.trim();
+        else if (/맞/.test(message)) given = (line.match(/검산 답 \*\*(.+?)\*\*/) || [])[1] || given;
+      }
+    }
+    return { no, type: sample.type, text: sample.text, given_answer: given };
+  });
+  return { course: found[0].sample.course, problems, intent, defaults_used, questions: [], route: 'solve', questions_text: '' };
+}
+
+/* ---------------- P2 · P3 · P4 ---------------- */
+function p2({ problem }) {
+  const s = findSample(problem.text);
+  return { no: problem.no, final_answer: s.final_answer, steps: s.steps.map((x, i) => ({ id: i + 1, work: x.goal, result: x.expected })), assumptions: [] };
+}
+
+function p3({ problem }) {
+  const s = findSample(problem.text);
+  const given = problem.given_answer;
+  const status = given == null ? 'ok' : same(given, s.final_answer) ? 'ok' : 'mismatch';
+  return {
+    no: problem.no,
+    my_recalc: s.steps.map((x) => x.expected),
+    my_answer: s.final_answer,
+    status,
+    final_answer: s.final_answer,
+    given_answer: given ?? null,
+    recheck: `단계 1~${s.steps.length} 재계산 일치`,
+    note: given == null ? '교수 정답 없음, 최종 답 확인 필요' : status === 'mismatch' ? `교수 정답 ${given}과 검산 답 ${s.final_answer}이 다름` : '',
+  };
+}
+
+function p4({ problem }) {
+  return planOf(findSample(problem.text), problem.no);
+}
+
+/* ---------------- P5 ---------------- */
+function p5({ intent_config, checks, step_plans }) {
+  return assembleBundle(intent_config, checks, step_plans).text;
+}
+
+/* ---------------- P6 ---------------- */
+function p6({ message, intent, step_plans }) {
+  const m = String(message);
+  const plans = clone(step_plans);
+  const changes = [];
+  const noM = m.match(/(\d+)\s*번\s*문제/);
+  const target = plans.find((p) => noM && p.no === Number(noM[1])) || plans[plans.length - 1];
+  const { intent: delta } = intentFrom(m);
+  const next = { ...intent };
+  if (/다 풀면/.test(m)) (next.final_answer_policy = delta.final_answer_policy), changes.push('최종 답 공개: 모든 단계를 마친 뒤 공개');
+  if (/확인 질문 없이/.test(m)) (next.explain_check = false), changes.push('최종 답을 맞힌 뒤 이해 확인 질문 생략');
+  const easy = m.match(/(\d+)\s*단계\s*힌트[^.\n]*(쉽게|친절)/);
+  if (easy && target) {
+    const st = target.steps.find((s) => s.id === Number(easy[1]));
+    if (st) {
+      st.hints = st.hints.map((h, i) => (i === 0 ? `${h} 문제에 주어진 값부터 하나씩 적어 보세요.` : h));
+      changes.push(`${target.no}번 문제 ${st.id}단계: 힌트를 더 구체적으로 바꿈`);
+    }
+  }
+  const drop = m.match(/(\d+)\s*단계[^.\n]*빼/);
+  if (drop && target) {
+    if (target.steps.length <= 3) changes.push(`${target.no}번 문제: 단계가 3개 미만이 되어 ${drop[1]}단계를 빼지 않음`);
+    else if (Number(drop[1]) === target.steps.length) changes.push(`${target.no}번 문제: 마지막 단계는 최종 답이라 빼지 않음`);
+    else {
+      target.steps = target.steps.filter((s) => s.id !== Number(drop[1])).map((s, i) => ({ ...s, id: i + 1 }));
+      changes.push(`${target.no}번 문제: ${drop[1]}단계를 빼고 단계 번호를 다시 매김`);
+    }
+  }
+  if (!changes.length) changes.push('요청을 단계표에 반영할 곳을 찾지 못했습니다(모의 응답)');
+  return { intent: next, step_plans: plans, changes, recheck: [] };
+}
+
+module.exports = { SAMPLES, findSample, planOf, classify, p1, p2, p3, p4, p5, p6, intentFrom, answerIn };
