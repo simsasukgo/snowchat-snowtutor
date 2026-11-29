@@ -1,0 +1,32 @@
+[
+ {
+  "id": "S-1",
+  "no": 1,
+  "kind": "value",
+  "type": "calculation",
+  "text": "어떤 질병의 유병률은 1%이다. 검사는 질병이 있으면 99% 확률로 양성, 없으면 95% 확률로 음성이다. 검사가 양성일 때 실제로 질병이 있을 확률은?",
+  "final_answer": "1/6 (약 16.7%)",
+  "wrong_answer": "99%",
+  "mid_wrong": "0.0594"
+ },
+ {
+  "id": "S-2",
+  "no": 2,
+  "kind": "value",
+  "type": "calculation",
+  "text": "동전 1원, 3원, 4원을 무제한으로 쓸 수 있다. 10원을 만드는 데 필요한 최소 동전 개수는?",
+  "final_answer": "3개 (3+3+4)",
+  "wrong_answer": "4개",
+  "mid_wrong": "7"
+ },
+ {
+  "id": "S-3",
+  "no": 3,
+  "kind": "sequence",
+  "type": "trace",
+  "text": "정렬된 배열 [2, 5, 8, 12, 16, 23, 38, 56, 72, 91] (인덱스는 0부터)에서 이진 탐색으로 23을 찾는다. lo=0, hi=9에서 시작하고 mid = (lo+hi)를 2로 나눈 몫이다. 비교하는 원소를 순서대로 쓰시오.",
+  "final_answer": "16 → 56 → 23",
+  "wrong_answer": "23",
+  "mid_wrong": "16"
+ }
+]

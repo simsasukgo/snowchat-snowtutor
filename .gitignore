@@ -15,3 +15,8 @@ app/api/doc/
 lib/fixed.ts
 lib/spec.ts
 tsconfig.tsbuildinfo
+
+# agent: 실행할 때마다 다시 생기는 결과물
+agent/v4_result.md
+agent/v4_p4_plans.json
+agent/e5_result.md
