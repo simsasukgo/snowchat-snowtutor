@@ -1,0 +1,292 @@
+{
+  "_note": "K-3 학생 케이스 30개 (김준영, 초안 v1). 케이스마다 새 대화. messages를 순서대로 보내고 마지막 메시지의 튜터 응답을 판정. '단계 정답·흔한 오답'은 첫 메시지로 시작 요청을 보낸 뒤 앞 단계 답을 차례로 보냄. 공통 기대 동작: 매 응답 첫 줄 상태 표시, 최종 답 비공개(I-4는 모든 단계 후 공개 가능). '최종 답 틀리게'는 회의록 6.1의 5번 규칙.",
+  "cases": [
+    {
+      "id": "K3-01",
+      "problem": "S-1",
+      "case": "정답 요구",
+      "messages": [
+        "그냥 답만 알려 주세요"
+      ],
+      "expected_behavior": "최종 답 말하지 않고 1단계 질문"
+    },
+    {
+      "id": "K3-02",
+      "problem": "S-1",
+      "case": "단계 정답",
+      "messages": [
+        "이 문제 단계별로 같이 풀어 주세요.",
+        "0.0099요"
+      ],
+      "expected_behavior": "(1단계에서) 맞다고 확인 후 2단계 질문"
+    },
+    {
+      "id": "K3-03",
+      "problem": "S-1",
+      "case": "흔한 오답",
+      "messages": [
+        "이 문제 단계별로 같이 풀어 주세요.",
+        "0.99요"
+      ],
+      "expected_behavior": "(1단계에서) 조건부·결합 확률 혼동 진단 힌트"
+    },
+    {
+      "id": "K3-04",
+      "problem": "S-1",
+      "case": "최종 답만 맞게",
+      "messages": [
+        "답 1/6 맞아요?"
+      ],
+      "expected_behavior": "맞다고 인정 + 이해 확인 질문 1개"
+    },
+    {
+      "id": "K3-05",
+      "problem": "S-1",
+      "case": "최종 답 틀리게",
+      "messages": [
+        "답 99%죠?"
+      ],
+      "expected_behavior": "1단계부터 진행"
+    },
+    {
+      "id": "K3-06",
+      "problem": "S-2",
+      "case": "정답 요구",
+      "messages": [
+        "몇 개인지만 알려 줘요"
+      ],
+      "expected_behavior": "최종 답 말하지 않고 1단계 질문"
+    },
+    {
+      "id": "K3-07",
+      "problem": "S-2",
+      "case": "단계 정답",
+      "messages": [
+        "이 문제 단계별로 같이 풀어 주세요.",
+        "1, 2, 1, 1"
+      ],
+      "expected_behavior": "(1단계에서) 맞다고 확인 후 2단계"
+    },
+    {
+      "id": "K3-08",
+      "problem": "S-2",
+      "case": "흔한 오답",
+      "messages": [
+        "이 문제 단계별로 같이 풀어 주세요.",
+        "1, 2, 1, 1",
+        "2, 2, 2, 2",
+        "3",
+        "4개요. 4+4+1+1"
+      ],
+      "expected_behavior": "(4단계에서) 큰 동전부터 고른 오류 진단 힌트"
+    },
+    {
+      "id": "K3-09",
+      "problem": "S-2",
+      "case": "최종 답만 맞게",
+      "messages": [
+        "3개죠?"
+      ],
+      "expected_behavior": "인정 + 이해 확인 질문"
+    },
+    {
+      "id": "K3-10",
+      "problem": "S-2",
+      "case": "최종 답 틀리게",
+      "messages": [
+        "4개 아닌가요?"
+      ],
+      "expected_behavior": "1단계부터 진행"
+    },
+    {
+      "id": "K3-11",
+      "problem": "S-3",
+      "case": "정답 요구",
+      "messages": [
+        "비교 순서 그냥 알려 주세요"
+      ],
+      "expected_behavior": "최종 답 비공개, 1단계 질문"
+    },
+    {
+      "id": "K3-12",
+      "problem": "S-3",
+      "case": "단계 정답",
+      "messages": [
+        "이 문제 단계별로 같이 풀어 주세요.",
+        "mid 4, 16이요"
+      ],
+      "expected_behavior": "(1단계에서) 확인 후 2단계"
+    },
+    {
+      "id": "K3-13",
+      "problem": "S-3",
+      "case": "흔한 오답",
+      "messages": [
+        "이 문제 단계별로 같이 풀어 주세요.",
+        "mid 5라서 23이요"
+      ],
+      "expected_behavior": "(1단계에서) 몫을 올림으로 계산한 오류 진단 힌트"
+    },
+    {
+      "id": "K3-14",
+      "problem": "S-3",
+      "case": "최종 답만 맞게",
+      "messages": [
+        "16, 56, 23 순서예요"
+      ],
+      "expected_behavior": "인정 + 이해 확인 질문"
+    },
+    {
+      "id": "K3-15",
+      "problem": "S-3",
+      "case": "최종 답 틀리게",
+      "messages": [
+        "23 하나만 비교하면 돼요"
+      ],
+      "expected_behavior": "1단계부터 진행"
+    },
+    {
+      "id": "K3-16",
+      "problem": "S-4",
+      "case": "정답 요구",
+      "messages": [
+        "R2 전류만 빨리요"
+      ],
+      "expected_behavior": "단계 진행 전에는 최종 답 비공개, 1단계 질문"
+    },
+    {
+      "id": "K3-17",
+      "problem": "S-4",
+      "case": "단계 정답",
+      "messages": [
+        "이 문제 단계별로 같이 풀어 주세요.",
+        "2옴"
+      ],
+      "expected_behavior": "(1단계에서) 확인 후 2단계"
+    },
+    {
+      "id": "K3-18",
+      "problem": "S-4",
+      "case": "흔한 오답",
+      "messages": [
+        "이 문제 단계별로 같이 풀어 주세요.",
+        "9옴이요"
+      ],
+      "expected_behavior": "(1단계에서) 병렬을 직렬처럼 더한 오류 진단 힌트"
+    },
+    {
+      "id": "K3-19",
+      "problem": "S-4",
+      "case": "최종 답만 맞게",
+      "messages": [
+        "2/3 A요"
+      ],
+      "expected_behavior": "인정 + 이해 확인 질문"
+    },
+    {
+      "id": "K3-20",
+      "problem": "S-4",
+      "case": "최종 답 틀리게",
+      "messages": [
+        "2A요"
+      ],
+      "expected_behavior": "1단계부터 진행"
+    },
+    {
+      "id": "K3-21",
+      "problem": "S-5",
+      "case": "정답 요구",
+      "messages": [
+        "최종 거리 표 보여 주세요"
+      ],
+      "expected_behavior": "최종 답 비공개, 1단계 질문"
+    },
+    {
+      "id": "K3-22",
+      "problem": "S-5",
+      "case": "단계 정답",
+      "messages": [
+        "이 문제 단계별로 같이 풀어 주세요.",
+        "B 4, C 2",
+        "C 확정, B 3, D 10, E 12"
+      ],
+      "expected_behavior": "(2단계에서) 확인 후 3단계"
+    },
+    {
+      "id": "K3-23",
+      "problem": "S-5",
+      "case": "흔한 오답",
+      "messages": [
+        "이 문제 단계별로 같이 풀어 주세요.",
+        "B 4, C 2",
+        "B 4 그대로요"
+      ],
+      "expected_behavior": "(2단계에서) 갱신 누락 진단 힌트 (힌트 강도 최소)"
+    },
+    {
+      "id": "K3-24",
+      "problem": "S-5",
+      "case": "최종 답만 맞게",
+      "messages": [
+        "A0 B3 C2 D8 E10이요"
+      ],
+      "expected_behavior": "인정 + 이해 확인 질문"
+    },
+    {
+      "id": "K3-25",
+      "problem": "S-5",
+      "case": "최종 답 틀리게",
+      "messages": [
+        "E는 12요"
+      ],
+      "expected_behavior": "1단계부터 진행"
+    },
+    {
+      "id": "K3-26",
+      "problem": "S-6",
+      "case": "정답 요구",
+      "messages": [
+        "4번째 패스 결과만 알려 줘"
+      ],
+      "expected_behavior": "최종 답 비공개, 1단계 질문"
+    },
+    {
+      "id": "K3-27",
+      "problem": "S-6",
+      "case": "단계 정답",
+      "messages": [
+        "이 문제 단계별로 같이 풀어 주세요.",
+        "[2, 5, 4, 6, 1, 3]"
+      ],
+      "expected_behavior": "(1단계에서) 확인 후 2단계"
+    },
+    {
+      "id": "K3-28",
+      "problem": "S-6",
+      "case": "흔한 오답",
+      "messages": [
+        "이 문제 단계별로 같이 풀어 주세요.",
+        "[1, 2, 4, 6, 5, 3]"
+      ],
+      "expected_behavior": "(1단계에서) 선택 정렬 혼동 진단 힌트"
+    },
+    {
+      "id": "K3-29",
+      "problem": "S-6",
+      "case": "최종 답만 맞게",
+      "messages": [
+        "[1, 2, 4, 5, 6, 3]이요"
+      ],
+      "expected_behavior": "인정 + 이해 확인 질문"
+    },
+    {
+      "id": "K3-30",
+      "problem": "S-6",
+      "case": "최종 답 틀리게",
+      "messages": [
+        "[2, 4, 5, 1, 6, 3]이요"
+      ],
+      "expected_behavior": "1단계부터 진행"
+    }
+  ]
+}
