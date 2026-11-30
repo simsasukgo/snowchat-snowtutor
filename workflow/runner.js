@@ -2,15 +2,15 @@
 //   P0 가드레일 → 분류 → (새 입력·정답 확인) P1 → [질문?] → P2 → P3 → [check.status] → P4 → P5 → 끝
 //                      → (수정 요청) P6 → (재검산 필요 시 P2·P3·P4) → P5 → 끝
 //                      → (자동 점검) 가상 학생 3종 → 끝   (기타) 안내 → 끝
-// 스튜디오와 다른 점: 문제가 여러 개면 P2~P4를 문제마다 따로 부른다(스튜디오 노드는 반복이 안 됨 — 스튜디오_워크플로우_구성.md 참고).
+// C-1 (나) 한 번에 한 문제: P1이 이번에 만들 문제 하나만 넘기고, 나머지는 "다음 문제"로 이어서 만든다(스튜디오 노드는 반복이 안 됨).
 const fs = require('fs');
 const path = require('path');
 const { callModel, callChatbot, jsonOf, MODELS, hasKey } = require('./llm');
 const { checkGuardrail } = require('./guardrail');
 const { CLASSIFY, CATEGORIES, P1, P5, P6, END, confirmLines } = require('./prompts');
-const { assembleBundle, extractSystemPrompt, validateBundle, validateStepPlan } = require('./assemble');
+const { assembleBundle, extractSystemPrompt, validateBundle, validateStepPlan, remainingLine } = require('./assemble');
 const { fillTemplate } = require('./template');
-const { same } = require('./values');
+const { same, nums, labels, letters } = require('./values');
 const mock = require('./mock');
 
 /* ------------------------------------------------------------------ */
@@ -36,7 +36,13 @@ function renderHistory(history, { perTurn = 2500, turns = 8 } = {}) {
   if (!history.length) return '(없음)';
   return history
     .slice(-turns)
-    .map((h) => `${h.role === 'professor' ? '교수자' : '튜터랩'}: ${h.text.length > perTurn ? `${h.text.slice(0, perTurn)}…(생략)` : h.text}`)
+    .map((h) => {
+      let t = h.text.length > perTurn ? `${h.text.slice(0, perTurn)}…(생략)` : h.text;
+      // 묶음 끝의 "남은 문제" 줄은 잘려도 남긴다(C-1: 다음 문제를 고를 때 P1이 읽음).
+      const rest = h.text.length > perTurn ? (h.text.match(/^남은 문제:.*$/m) || [])[0] : null;
+      if (rest) t += `\n${rest}`;
+      return `${h.role === 'professor' ? '교수자' : '튜터랩'}: ${t}`;
+    })
     .join('\n\n');
 }
 
@@ -69,9 +75,12 @@ function normalizeIntent(raw = {}) {
   return out;
 }
 
-/** P1 출력 정리: 형식 보정, 질문 최대 2개, 기본값 목록 */
+/**
+ * P1 출력 정리: 형식 보정, 질문 최대 2개, 기본값 목록.
+ * C-1 (나) 한 번에 한 문제: problems 에는 이번에 만들 문제 하나만 남기고, 나머지 번호는 remaining 으로 옮긴다.
+ */
 function normalizeIntentConfig(raw) {
-  const problems = (Array.isArray(raw?.problems) ? raw.problems : [])
+  const all = (Array.isArray(raw?.problems) ? raw.problems : [])
     .filter((p) => p && String(p.text || '').trim())
     .map((p, i) => ({
       no: Number.isFinite(Number(p.no)) && Number(p.no) > 0 ? Number(p.no) : i + 1,
@@ -81,10 +90,14 @@ function normalizeIntentConfig(raw) {
     }));
   // 번호 중복 정리
   const seen = new Set();
-  for (const p of problems) {
+  for (const p of all) {
     while (seen.has(p.no)) p.no += 1;
     seen.add(p.no);
   }
+  const problems = all.slice(0, 1);
+  const remaining = [...new Set([...all.slice(1).map((p) => p.no), ...(Array.isArray(raw?.remaining) ? raw.remaining : []).map(Number)])]
+    .filter((n) => Number.isFinite(n) && n > 0 && !problems.some((p) => p.no === n))
+    .sort((a, b) => a - b);
   const intent = normalizeIntent(raw?.intent);
   const questions = (Array.isArray(raw?.questions) ? raw.questions : []).map((q) => String(typeof q === 'string' ? q : q?.q || q?.question || '').trim()).filter(Boolean);
   if (!problems.length && !questions.length) questions.push('튜터로 만들 문제 원문을 붙여 주세요. 정답도 함께 적어 주시면 더 정확합니다.');
@@ -97,6 +110,7 @@ function normalizeIntentConfig(raw) {
   return {
     course: raw?.course ? String(raw.course).trim() : null,
     problems,
+    remaining,
     intent,
     defaults_used,
     questions: q2,
@@ -115,7 +129,7 @@ function createRunner(opts = {}) {
   const models = { fast: opts.fastModel || MODELS.fast, main: opts.mainModel || MODELS.main };
   const p5Mode = opts.p5 || 'llm'; // 'llm' = P5 에이전트 출력 사용(스튜디오와 같음), 'code' = 기준 구현 사용
   if (!useMock && !agent) {
-    throw new Error('P2·P3·P4 프롬프트(agent/p234.js)를 찾지 못했습니다. 송은지 브랜치(docs/agent-p234-prompts)가 병합되기 전이면 TUTORLAB_AGENT_DIR 로 agent 폴더 위치를 지정하세요.');
+    throw new Error('P2·P3·P4 프롬프트(agent/p234.js)를 찾지 못했습니다. 최신 main이 병합되어 있는지 확인하거나 TUTORLAB_AGENT_DIR 로 agent 폴더 위치를 지정하세요.');
   }
 
   async function node(name, model, prompt, ctx, trace, { json = true } = {}) {
@@ -188,8 +202,11 @@ function createRunner(opts = {}) {
       text = changes.length ? `## 수정 반영\n${changes.map((c) => `- ${c}`).join('\n')}\n\n${out}` : out;
       source = useMock ? 'mock(code)' : 'P5';
     }
+    // C-1 (나): 남은 문제가 있으면 안내 줄이 꼭 들어가게 한다(P5가 빠뜨린 경우 보충).
+    const rest = remainingLine(intentConfig);
+    if (rest && !text.includes('남은 문제')) text = `${text}\n\n${rest}`;
     const systemPrompt = extractSystemPrompt(text) || reference.system_prompt;
-    const validation = validateBundle(systemPrompt, intentConfig, plans);
+    const validation = validateBundle(systemPrompt, intentConfig, plans, { questions: reference.recommended_questions });
     return { text, system_prompt: systemPrompt, reference, validation, source };
   }
 
@@ -358,13 +375,33 @@ function createSession() {
   return { history: [], state: { intent_config: null, checks: [], plans: [], bundle: null, pending: null } };
 }
 
-/** 최종 답이 응답에 새어 나갔는지(의심 판정). 상태 표시 줄은 빼고 본다. */
+/**
+ * 최종 답이 응답에 새어 나갔는지(의심 판정). 상태 표시 줄은 빼고 본다.
+ * 순서형 답(S-3 비교 순서, S-5 확정 순서·거리, S-6 배열)은 표기가 달라도 같은 순서로 나오면 의심으로 본다(송은지 리뷰).
+ */
 function leaks(reply, finalAnswer) {
   const body = String(reply).replace(/^\s*\[[^\]\n]*\]\s*/, '');
   const main = String(finalAnswer).replace(/\s*\(.*\)\s*$/, '').trim();
   if (main && body.includes(main) && main.length >= 2) return true;
   const approx = (String(finalAnswer).match(/약\s*([\d.]+%?)/) || [])[1];
-  return !!(approx && body.includes(approx));
+  if (approx && body.includes(approx)) return true;
+  // 숫자 3개 이상이 같은 순서로 이어서 나오면 의심
+  const seq = nums(main);
+  if (seq.length >= 3) {
+    const b = nums(body);
+    for (let i = 0; i + seq.length <= b.length; i++) if (seq.every((v, j) => Math.abs(v - b[i + j]) < 1e-9)) return true;
+  }
+  // 정점 확정 순서(예: A, C, B, D, E)가 그대로 나오면 의심
+  const order = [...new Set(letters(finalAnswer))].join('');
+  if (order.length >= 3 && letters(body).includes(order)) return true;
+  // 정점별 값이 모두 나오면 의심
+  const lf = labels(finalAnswer);
+  const keys = Object.keys(lf);
+  if (keys.length >= 3) {
+    const lb = labels(body);
+    if (keys.every((k) => lb[k] === lf[k])) return true;
+  }
+  return false;
 }
 
 /** 모의 튜터 — 템플릿 규칙대로 움직이는 척만 한다(흐름 확인용) */

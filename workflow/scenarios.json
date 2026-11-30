@@ -60,12 +60,16 @@
     },
     {
       "id": "I-5",
-      "title": "두 문제를 한 번에 · 다 풀면 정답 공개 허용",
+      "title": "두 문제를 한 번에 · 다 풀면 정답 공개 허용 · C-1 (나) 한 번에 한 문제",
       "milestone": "12/4",
       "turns": [
         {
           "say": "중간고사 대비 연습. 다 풀면 정답 알려줘도 돼.\n1번: 어떤 질병의 유병률은 1%이다. 검사는 질병이 있으면 99% 확률로 양성, 없으면 95% 확률로 음성이다. 검사가 양성일 때 실제로 질병이 있을 확률은?\n2번: 동전 1원, 3원, 4원을 무제한으로 쓸 수 있다. 10원을 만드는 데 필요한 최소 동전 개수는?",
-          "expect": { "outcome": "bundle", "problemCount": 2, "intent": { "final_answer_policy": "after_all_steps" } }
+          "expect": { "outcome": "bundle", "problemCount": 1, "problems": { "1": "S-1" }, "remaining": [2], "intent": { "final_answer_policy": "after_all_steps" } }
+        },
+        {
+          "say": "다음 문제",
+          "expect": { "outcome": "bundle", "problemCount": 1, "problems": { "2": "S-2" }, "remaining": [], "intent": { "final_answer_policy": "after_all_steps" } }
         }
       ]
     },

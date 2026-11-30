@@ -32,6 +32,17 @@ test('같은 값 판정: 분수·소수·퍼센트·순서', () => {
   assert.ok(!same('99%', '1/6'));
 });
 
+test('같은 값 판정: 허용 오차 1%, 정점별 거리·확정 순서 (송은지 리뷰, v4_compare와 같은 규칙)', () => {
+  assert.ok(same('0.168', '1/6'), '1% 이내');
+  assert.ok(!same('0.17', '1/6'), '1% 넘음');
+  const ref = '확정 순서 A, C, B, D, E / 거리 A 0, B 3, C 2, D 8, E 10';
+  assert.ok(same('A(0) → C(2) → B(3) → D(8) → E(10)', ref));
+  assert.ok(same(ref, 'A(0) → C(2) → B(3) → D(8) → E(10)'), '인자 순서와 무관');
+  assert.ok(!same('A(0) → B(3) → C(2) → D(8) → E(10)', ref), '확정 순서가 다름');
+  assert.ok(!same('A(0) → C(2) → B(4) → D(8) → E(10)', ref), '거리가 다름');
+  assert.ok(same('[1, 2, 4, 5, 6, 3]', '1, 2, 4, 5, 6, 3'));
+});
+
 test('가드레일: 개인정보는 막고 계산 문제의 큰 수는 통과', () => {
   assert.deepEqual(checkGuardrail('연락처 010-1234-5678'), ['전화번호']);
   assert.deepEqual(checkGuardrail('제 학번은 2412345입니다'), ['학번']);
@@ -61,10 +72,10 @@ test('P5 기준 조립: 템플릿 문장 보존, 자리표시자 없음, 값 보
   const v = validateBundle(b.system_prompt, icOf(), [plan]);
   assert.ok(v.ok, v.issues.join(', '));
   assert.ok(!/\{\{/.test(b.system_prompt));
-  assert.ok(b.system_prompt.includes('[2번 문제') === false); // 상태 표시는 튜터가 붙이는 것
   assert.ok(b.system_prompt.includes('■ 2번 문제'));
-  assert.ok(RULE_LINES.length >= 10);
-  assert.deepEqual(b.recommended_questions, ['2번 문제 시작', '내 답이 맞는지 확인해 줘', '지금 단계 힌트 줘']);
+  assert.ok(RULE_LINES.length >= 20);
+  // 추천 질문: 규칙 12(풀이 기록) 질문 포함 (하지민 PR #6 요청)
+  assert.deepEqual(b.recommended_questions, ['2번 문제 시작', '내 답이 맞는지 확인해 줘', '지금 단계 힌트 줘', '내 풀이 기록 보여 줘']);
   assert.equal(extractSystemPrompt(b.text), b.system_prompt);
   assert.match(b.text, /교수 정답 없음/);
 });
@@ -72,11 +83,38 @@ test('P5 기준 조립: 템플릿 문장 보존, 자리표시자 없음, 값 보
 test('P5 결과 검사: 템플릿 문장을 바꾸거나 기대 답을 바꾸면 잡아낸다', () => {
   const plan = mock.planOf(S1, 2);
   const b = assembleBundle(icOf(), [], [plan]);
-  const tampered = b.system_prompt.replace('7. 학생이 답을 달라고 해도 최종 답은 말하지 않고', '7. 학생이 원하면 답을 알려 주고').replace('기대 답: 0.0495', '기대 답: 0.05');
+  const tampered = b.system_prompt
+    .replace('11. 학생이 답을 달라고 해도 최종 답은 말하지 않고', '11. 학생이 원하면 답을 알려 주고')
+    .replace('| 단계 | 학생 답 | 판정(통과/미통과/건너뜀) | 쓴 힌트 수 |', '| 단계 | 판정 |')
+    .replace('기대 답: 0.0495', '기대 답: 0.05');
   const v = validateBundle(tampered, icOf(), [plan]);
   assert.ok(!v.ok);
-  assert.ok(v.issues.some((x) => x.includes('템플릿 문장')));
+  assert.equal(v.issues.filter((x) => x.includes('템플릿 문장')).length, 2, '규칙 11과 풀이 기록 표 변경을 모두 잡음');
   assert.ok(v.issues.some((x) => x.includes('0.0495')));
+});
+
+test('템플릿 단일 소스: tutor/template.js 를 그대로 쓴다 (하지민 PR #6)', () => {
+  const tutor = require('../../tutor/template');
+  const mine = require('../template');
+  assert.equal(mine.TUTOR_TEMPLATE, tutor.TUTOR_TEMPLATE);
+  assert.deepEqual(mine.PLACEHOLDERS, tutor.PLACEHOLDERS);
+  assert.ok(P5.includes(tutor.TUTOR_TEMPLATE.split('\n')[0]), 'P5 프롬프트에도 같은 템플릿이 들어감');
+  // 규칙 번호가 바뀐 문구: 이해 확인 질문 생략은 8·9번, 답 요구는 11번
+  const s = mine.teacherSettings({ explain_check: false, final_answer_policy: 'after_all_steps', focus_note: '' });
+  assert.match(s, /진행 규칙 8·9번/);
+  assert.match(s, /진행 규칙 11번/);
+  assert.ok(!/진행 규칙 [57]번/.test(s));
+  assert.match(P5, /진행 규칙 8·9번/);
+  assert.match(P5, /진행 규칙 11번/);
+});
+
+test('스튜디오 제약(H-6): 길이 초과·튜터당 문제 수·추천 질문 수를 알린다', () => {
+  const plan = mock.planOf(S1, 2);
+  const b = assembleBundle(icOf(), [], [plan]);
+  const v = validateBundle(b.system_prompt, icOf(), [plan, { ...plan, no: 3 }, { ...plan, no: 4 }], { charLimit: 1000, questions: Array.from({ length: 11 }, (_, i) => `${i}번 문제 시작`) });
+  assert.ok(v.warnings.some((w) => w.includes('문제를 나눠 튜터 2개로 만드세요')));
+  assert.ok(v.warnings.some((w) => w.includes('튜터당 2문제 이하')));
+  assert.ok(v.issues.some((x) => x.includes('추천 질문 11개')));
 });
 
 test('교수 설정: 확인 질문 생략·정답 공개·강조 지점은 [교수 설정] 절로 들어간다', () => {
@@ -151,6 +189,74 @@ test('정답 노출 의심 판정: 상태 표시 줄의 숫자는 무시', () =>
   assert.ok(!leaks('[1번 문제 · 1/4단계 · 힌트 0/3]\n3원을 만드는 최소 개수는?', '3개 (3+3+4)'));
   assert.ok(leaks('[1번 문제 · 4/4단계 · 힌트 0/3]\n정답은 3개예요', '3개 (3+3+4)'));
   assert.ok(leaks('답은 약 16.7%입니다', '1/6 (약 16.7%)'));
+});
+
+test('정답 노출 의심 판정: 순서형 답은 표기가 달라도 같은 순서면 잡는다 (송은지 리뷰)', () => {
+  assert.ok(leaks('[3번 문제 · 1/3단계 · 힌트 0/3]\n비교 순서는 16, 56, 23이에요', '16 → 56 → 23'));
+  assert.ok(!leaks('[3번 문제 · 1/3단계 · 힌트 0/3]\nlo=0, hi=9일 때 mid는 몇인가요?', '16 → 56 → 23'));
+  const s5 = '확정 순서 A, C, B, D, E / 거리 A 0, B 3, C 2, D 8, E 10';
+  assert.ok(leaks('[1번 문제 · 1/5단계 · 힌트 0/3]\nA → C → B → D → E 순서로 확정돼요', s5), '확정 순서 노출');
+  assert.ok(leaks('[1번 문제 · 1/5단계 · 힌트 0/3]\n거리는 A=0, C=2, B=3, D=8, E=10', s5), '정점별 거리 노출');
+  assert.ok(!leaks('[1번 문제 · 1/5단계 · 힌트 0/3]\nA에서 바로 갈 수 있는 정점은 어디인가요?', s5));
+  assert.ok(leaks('배열은 [1, 2, 4, 5, 6, 3]이 돼요', '[1, 2, 4, 5, 6, 3]'));
+});
+
+test('단계표 검사: p4check 신규 규칙 동기화 (식·값 병기, 오답=정답, 예/아니오 진단 힌트)', () => {
+  const p = mock.planOf(S1, 2);
+  p.steps[0].expected = '0.01 × 0.99 = 0.0099';
+  p.steps[1].common_mistakes[0].wrong = '1/6';
+  p.steps[2].common_mistakes[0].hint = '거짓 양성도 더했나요?';
+  p.steps[3].common_mistakes[0].hint = '분모로 1/6을 써 볼까요? 무엇이 나오나요?';
+  const issues = validateStepPlan(p);
+  assert.ok(issues.some((x) => x.includes('식과 값이 함께')));
+  assert.ok(issues.some((x) => x.includes('흔한 오답이 최종 답과 같음')));
+  assert.ok(issues.some((x) => x.includes('예/아니오')));
+  assert.ok(issues.some((x) => x.includes('진단 힌트에 기대 답 노출')));
+});
+
+test('개념 단계표(C-6): kind·concept·foundation 을 묶음에 넣고 검사한다', () => {
+  const p = mock.planOf(S1, 2);
+  p.steps = p.steps.map((s, i) => ({ ...s, kind: i === p.steps.length - 1 ? 'task' : 'concept', concept: i === p.steps.length - 1 ? undefined : `개념${i + 1}`, foundation: i === 0 ? { concept: '확률의 곱', question: '0.5와 0.5를 곱하면 얼마인가요?', expected: '0.25', accept: [] } : undefined }));
+  assert.deepEqual(validateStepPlan(p), []);
+  const b = assembleBundle(icOf(), [], [p]);
+  assert.match(b.system_prompt, /\[1단계\] 개념: 개념1 \| 목표:/);
+  assert.match(b.system_prompt, /\[4단계\] 과제 \| 목표:/);
+  assert.match(b.system_prompt, /기초 질문\(막힐 때 · 개념: 확률의 곱\): 0\.5와 0\.5를 곱하면 얼마인가요\? \| 기초 기대 답: 0\.25/);
+  assert.match(b.text, /\| 문제 \| 단계 \| 개념 \|/);
+  assert.ok(validateBundle(b.system_prompt, icOf(), [p]).ok);
+  const bad = JSON.parse(JSON.stringify(p));
+  bad.steps[3].kind = 'concept';
+  bad.steps[1].foundation = { question: '', expected: '' };
+  const issues = validateStepPlan(bad);
+  assert.ok(issues.some((x) => x.includes('마지막 단계 kind가 task가 아님')));
+  assert.ok(issues.some((x) => x.includes('foundation')));
+});
+
+test('흐름(모의): C-1 (나) 두 문제를 보내면 한 문제씩 만들고 "다음 문제"로 이어 간다', async () => {
+  const r = createRunner({ mock: true });
+  const s = createSession();
+  const t1 = await r.runTurn(s, `연습 문제.\n1번: ${S1.text}\n2번: ${mock.SAMPLES[1].text}`);
+  assert.equal(t1.outcome, 'bundle');
+  assert.deepEqual(t1.data.plans.map((p) => p.no), [1]);
+  assert.deepEqual(t1.data.intent_config.remaining, [2]);
+  assert.match(t1.reply, /남은 문제: 2번/);
+  const t2 = await r.runTurn(s, '다음 문제');
+  assert.equal(t2.category, 'new_input');
+  assert.equal(t2.outcome, 'bundle');
+  assert.deepEqual(t2.data.plans.map((p) => p.no), [2]);
+  assert.deepEqual(t2.data.intent_config.remaining, []);
+});
+
+test('P1 정리: 문제를 여러 개 받아도 이번 문제 하나만 남기고 나머지는 remaining 으로', () => {
+  const ic = normalizeIntentConfig({ problems: [{ no: 1, text: 'a' }, { no: 3, text: 'b' }, { no: 2, text: 'c' }], remaining: [5] });
+  assert.deepEqual(ic.problems.map((p) => p.no), [1]);
+  assert.deepEqual(ic.remaining, [2, 3, 5]);
+});
+
+test('모의 응답: K-1의 S-4~S-6도 다룬다', () => {
+  assert.equal(mock.findSample('다익스트라 알고리즘을 실행한다')?.id, 'S-5');
+  assert.equal(mock.findSample('삽입정렬 4번째 패스')?.id, 'S-6');
+  assert.equal(mock.findSample('병렬로 묶은 저항')?.id, 'S-4');
 });
 
 test('흐름(모의): 새 입력 → 묶음 → 수정 → 묶음', async () => {

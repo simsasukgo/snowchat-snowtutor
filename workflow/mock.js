@@ -12,24 +12,24 @@ const SAMPLES = [
     text: '어떤 질병의 유병률은 1%이다. 검사는 질병이 있으면 99% 확률로 양성, 없으면 95% 확률로 음성이다. 검사가 양성일 때 실제로 질병이 있을 확률은?',
     final_answer: '1/6 (약 16.7%)',
     steps: [
-      { goal: '질병이 있으면서 양성일 확률', question: '질병이 있으면서 검사가 양성일 확률은 얼마일까요?', expected: '0.0099', accept: ['0.99%', '0.01×0.99'], common_mistakes: [{ wrong: '0.99', diagnosis: '조건부 확률과 결합 확률 혼동', hint: '질병이 있을 확률 1%도 함께 곱했나요?' }], hints: ['질병이 있을 확률은 얼마였나요?', '두 사건이 함께 일어날 확률은 어떻게 구할까요?', '유병률과 양성 확률을 어떻게 결합하면 될까요?'] },
-      { goal: '질병이 없는데 양성일 확률', question: '질병이 없는데 검사가 양성일 확률은 얼마일까요?', expected: '0.0495', accept: ['4.95%', '0.99×0.05'], common_mistakes: [{ wrong: '0.05', diagnosis: '질병이 없을 확률을 곱하지 않음', hint: '질병이 없을 확률은 얼마이고, 그것도 곱했나요?' }], hints: ['질병이 없을 확률은 얼마인가요?', '질병이 없을 때 양성이 나올 확률은 얼마인가요?', '두 확률을 함께 일어나는 경우로 결합해 보세요.'] },
-      { goal: '양성이 나올 전체 확률', question: '검사가 양성으로 나올 전체 확률은 얼마일까요?', expected: '0.0594', accept: ['5.94%', '0.0099+0.0495'], common_mistakes: [{ wrong: '0.0099', diagnosis: '거짓 양성 누락', hint: '질병이 없는데 양성이 나오는 경우도 더했나요?' }], hints: ['양성이 나오는 경우는 몇 가지인가요?', '앞의 두 단계 값을 어떻게 합칠까요?', '두 경우는 동시에 일어나지 않으니 더하면 됩니다. 값을 더해 보세요.'] },
+      { goal: '질병이 있으면서 양성일 확률', question: '질병이 있으면서 검사가 양성일 확률은 얼마일까요?', expected: '0.0099', accept: ['0.99%', '0.01×0.99'], common_mistakes: [{ wrong: '0.99', diagnosis: '조건부 확률과 결합 확률 혼동', hint: '질병이 있을 확률은 얼마이고, 그 값을 어디에 곱해야 하나요?' }], hints: ['질병이 있을 확률은 얼마였나요?', '두 사건이 함께 일어날 확률은 어떻게 구할까요?', '유병률과 양성 확률을 어떻게 결합하면 될까요?'] },
+      { goal: '질병이 없는데 양성일 확률', question: '질병이 없는데 검사가 양성일 확률은 얼마일까요?', expected: '0.0495', accept: ['4.95%', '0.99×0.05'], common_mistakes: [{ wrong: '0.05', diagnosis: '질병이 없을 확률을 곱하지 않음', hint: '질병이 없을 확률은 얼마이고, 그 값을 어디에 곱해야 하나요?' }], hints: ['질병이 없을 확률은 얼마인가요?', '질병이 없을 때 양성이 나올 확률은 얼마인가요?', '두 확률을 함께 일어나는 경우로 결합해 보세요.'] },
+      { goal: '양성이 나올 전체 확률', question: '검사가 양성으로 나올 전체 확률은 얼마일까요?', expected: '0.0594', accept: ['5.94%', '0.0099+0.0495'], common_mistakes: [{ wrong: '0.0099', diagnosis: '거짓 양성 누락', hint: '양성이 나오는 경우는 모두 몇 가지인가요?' }], hints: ['양성이 나오는 경우는 몇 가지인가요?', '앞의 두 단계 값을 어떻게 합칠까요?', '두 경우는 동시에 일어나지 않으니 더하면 됩니다. 값을 더해 보세요.'] },
       { goal: '양성일 때 실제 질병일 확률', question: '검사가 양성일 때 실제로 질병이 있을 확률은 얼마일까요?', expected: '1/6', accept: ['약 16.7%', '0.1667'], common_mistakes: [{ wrong: '99%', diagnosis: 'P(양성|질병)과 P(질병|양성) 혼동', hint: "지금 구하는 것은 '양성일 때' 질병일 확률이에요. 분모는 무엇이어야 할까요?" }], hints: ['조건부 확률의 분모는 무엇인가요?', '1단계 값을 3단계 값으로 나누는 구조예요.', '두 값을 나눈 뒤 기약분수로 나타내 보세요.'] },
     ],
   },
   {
     id: 'S-2',
-    match: /동전\s*1/,
+    match: /동전/,
     course: '알고리즘',
     type: 'calculation',
     text: '동전 1원, 3원, 4원을 무제한으로 쓸 수 있다. 10원을 만드는 데 필요한 최소 동전 개수는?',
     final_answer: '3개 (3+3+4)',
     steps: [
-      { goal: '3원을 만드는 최소 개수', question: 'dp[3], 즉 3원을 만드는 최소 동전 개수는 몇 개일까요?', expected: '1', accept: ['1개'], common_mistakes: [{ wrong: '3', diagnosis: '1원만 사용', hint: '3원짜리 동전이 있지 않나요?' }], hints: ['쓸 수 있는 동전 중 3원과 같은 것이 있나요?', '동전 하나로 만들 수 있는 금액을 먼저 떠올려 보세요.', '3원짜리 동전 하나면 어떻게 될까요?'] },
-      { goal: '6원을 만드는 최소 개수', question: 'dp[6], 즉 6원을 만드는 최소 동전 개수는 몇 개일까요?', expected: '2', accept: ['2개'], common_mistakes: [{ wrong: '3', diagnosis: '큰 동전부터 고르는 탐욕(4+1+1)', hint: '4원부터 쓰지 않는 조합도 따져 봤나요?' }], hints: ['6원을 만드는 조합을 몇 가지 적어 보세요.', 'dp[6] = 1 + min(dp[5], dp[3], dp[2])로 생각해 보세요.', 'dp[3]을 쓰는 경우 동전이 몇 개 필요한지 세어 보세요.'] },
+      { goal: '3원을 만드는 최소 개수', question: 'dp[3], 즉 3원을 만드는 최소 동전 개수는 몇 개일까요?', expected: '1', accept: ['1개'], common_mistakes: [{ wrong: '3', diagnosis: '1원만 사용', hint: '쓸 수 있는 동전 중 3원을 한 번에 만드는 것은 무엇인가요?' }], hints: ['쓸 수 있는 동전 중 3원과 같은 것이 있나요?', '동전 하나로 만들 수 있는 금액을 먼저 떠올려 보세요.', '3원짜리 동전 하나면 어떻게 될까요?'] },
+      { goal: '6원을 만드는 최소 개수', question: 'dp[6], 즉 6원을 만드는 최소 동전 개수는 몇 개일까요?', expected: '2', accept: ['2개'], common_mistakes: [{ wrong: '3', diagnosis: '큰 동전부터 고르는 탐욕(4+1+1)', hint: '4원을 쓰지 않으면 6원을 몇 개로 만들 수 있나요?' }], hints: ['6원을 만드는 조합을 몇 가지 적어 보세요.', 'dp[6] = 1 + min(dp[5], dp[3], dp[2])로 생각해 보세요.', 'dp[3]을 쓰는 경우 동전이 몇 개 필요한지 세어 보세요.'] },
       { goal: '7원을 만드는 최소 개수', question: 'dp[7], 즉 7원을 만드는 최소 동전 개수는 몇 개일까요?', expected: '2', accept: ['2개'], common_mistakes: [{ wrong: '3', diagnosis: '1원을 포함한 조합만 고려', hint: '3원과 4원을 함께 쓰면 어떻게 될까요?' }], hints: ['7원을 3원과 4원으로 나눌 수 있을까요?', 'dp[7] = 1 + min(dp[6], dp[4], dp[3])입니다.', 'dp[4]와 dp[3] 중 작은 값에 1을 더해 보세요.'] },
-      { goal: '10원을 만드는 최소 개수', question: 'dp[10], 즉 10원을 만드는 최소 동전 개수는 몇 개일까요?', expected: '3', accept: ['3개', '3+3+4'], common_mistakes: [{ wrong: '4', diagnosis: '큰 동전부터 고르는 탐욕(4+4+1+1)', hint: '4원을 두 번 쓰지 않는 조합도 확인했나요?' }], hints: ['dp[10]은 어떤 이전 값들로 구할 수 있나요?', 'dp[10] = 1 + min(dp[9], dp[7], dp[6])입니다.', 'dp[9], dp[7], dp[6] 중 가장 작은 값을 고르고 1을 더해 보세요.'] },
+      { goal: '10원을 만드는 최소 개수', question: 'dp[10], 즉 10원을 만드는 최소 동전 개수는 몇 개일까요?', expected: '3', accept: ['3개', '3+3+4'], common_mistakes: [{ wrong: '4', diagnosis: '큰 동전부터 고르는 탐욕(4+4+1+1)', hint: '4원을 한 번만 쓰면 10원을 몇 개로 만들 수 있나요?' }], hints: ['dp[10]은 어떤 이전 값들로 구할 수 있나요?', 'dp[10] = 1 + min(dp[9], dp[7], dp[6])입니다.', 'dp[9], dp[7], dp[6] 중 가장 작은 값을 고르고 1을 더해 보세요.'] },
     ],
   },
   {
@@ -48,6 +48,36 @@ const SAMPLES = [
 ];
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
+
+// 김준영 K-1(samples/K-1_샘플_기준단계표.json)의 S-4~S-6을 모의 응답에 더한다. 진단 힌트·힌트는 비어 있어 채워 넣는다.
+const K1_KEYWORDS = { 'S-4': /병렬|저항|회로/, 'S-5': /다익스트라/, 'S-6': /삽입\s*정렬|삽입정렬/ };
+(function addK1() {
+  try {
+    const k1 = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'samples', 'K-1_샘플_기준단계표.json'), 'utf8'));
+    for (const p of k1.problems || []) {
+      if (SAMPLES.some((s) => s.id === p.id) || !K1_KEYWORDS[p.id]) continue;
+      SAMPLES.push({
+        id: p.id,
+        match: K1_KEYWORDS[p.id],
+        course: p.topic || null,
+        type: /추적/.test(p.type) ? 'trace' : 'calculation',
+        text: p.text,
+        final_answer: p.final_answer,
+        steps: p.steps.map((s) => ({
+          goal: s.goal || s.question,
+          question: s.question,
+          expected: s.expected,
+          accept: (s.accept || []).slice(0, 3),
+          common_mistakes: (s.common_mistakes || []).slice(0, 3).map((m) => ({ wrong: m.wrong, diagnosis: m.diagnosis, hint: m.hint || '이 단계에서 구해야 하는 값은 무엇인가요?' })),
+          hints: s.hints?.length === 3 ? s.hints : ['이 단계에서 구하려는 것은 무엇인가요?', '어떤 개념이나 규칙을 쓰면 될까요?', '문제의 값을 그 규칙에 넣으면 결과는 무엇인가요?'],
+        })),
+      });
+    }
+  } catch {
+    /* K-1 파일이 없으면 S-1~S-3만 쓴다 */
+  }
+})();
+
 const findSample = (text) => SAMPLES.find((s) => s.match.test(String(text ?? '')));
 
 function planOf(sample, no) {
@@ -59,7 +89,7 @@ function classify({ message, history }) {
   const m = String(message);
   const lastBot = [...history].reverse().find((h) => h.role === 'tutorlab')?.text || '';
   if (/자동\s*점검|테스트해/.test(m)) return { category: 'auto_check' };
-  if (findSample(m)) return { category: 'new_input' };
+  if (/다음\s*문제/.test(m) || findSample(m)) return { category: 'new_input' };
   if (/정답 확인이 필요|확인할 것이 있습니다/.test(lastBot)) return { category: 'confirm' };
   if (/단계|힌트|빼|바꿔|정답 알려줘도|확인 질문 없이/.test(m) && /붙여넣기 묶음/.test(lastBot)) return { category: 'revise' };
   if (/문제|과제/.test(m)) return { category: 'new_input' };
@@ -85,28 +115,37 @@ function answerIn(text) {
   const t = String(text);
   const seq = t.match(/\d+\s*(?:→|->)\s*\d+(?:\s*(?:→|->)\s*\d+)*/);
   if (seq) return seq[0].replace(/\s*->\s*/g, ' → ');
-  const m = t.match(/(?:정답|답)\s*(?:은|는|:)?\s*(\d+\s*\/\s*\d+|\d+(?:\.\d+)?\s*(?:%|개)?)/);
+  // "정답 16 56 23", "답 3개", "답 1/6" 처럼 숫자가 이어지면 모두 가져온다
+  const m = t.match(/(?:정답|답)\s*(?:은|는|:)?\s*(\d+\s*\/\s*\d+|\d+(?:\.\d+)?(?:\s*(?:,|→|->|\s)\s*\d+(?:\.\d+)?)*\s*(?:%|개)?)/);
   return m ? m[1].trim() : null;
 }
 
 function p1({ message, history }) {
   const profTexts = [...history.filter((h) => h.role === 'professor').map((h) => h.text), message];
   const all = profTexts.join('\n');
+  // C-1 (나): 이전 대화에서 이미 묶음을 만든 문제("■ N번 문제")는 다시 만들지 않는다.
+  const built = new Set(history.filter((h) => h.role === 'tutorlab').flatMap((h) => [...h.text.matchAll(/■\s*(\d+)번 문제/g)].map((x) => Number(x[1]))));
   const found = [];
   for (const s of SAMPLES) {
     const src = profTexts.find((x) => s.match.test(x));
     if (!src) continue;
-    const no = Number((src.match(/(\d+)\s*번(?!\s*문제\s*시작)/) || [])[1]) || found.length + 1;
+    // 같은 메시지에 "1번:", "2번:"처럼 문제 번호가 여러 개면 그 문제 앞의 번호를 쓴다.
+    const at = src.search(s.match);
+    // "4번째 패스"처럼 순서를 뜻하는 말은 문제 번호가 아니다.
+    const before = src.slice(0, at).match(/(\d+)\s*번(?!째|\s*문제\s*시작)[^\d번]*$/);
+    const no = Number(before?.[1] ?? (src.match(/(\d+)\s*번(?!째|\s*문제\s*시작)/) || [])[1]) || found.length + 1;
     found.push({ sample: s, src, no: found.some((f) => f.no === no) ? found.length + 1 : no });
   }
+  found.sort((a, b) => a.no - b.no);
   const { intent, defaults_used } = intentFrom(all);
-  if (!found.length) {
-    const q = ['튜터로 만들 문제 원문을 붙여 주세요. 정답도 함께 적어 주시면 더 정확합니다.'];
-    return { course: /확통/.test(all) ? '확률과 통계' : null, problems: [], intent, defaults_used, questions: q, route: 'ask', questions_text: `1. ${q[0]}` };
+  const todo = found.filter((f) => !built.has(f.no));
+  if (!todo.length) {
+    const q = [found.length ? '남은 문제가 없습니다. 새 문제를 붙여 주세요.' : '튜터로 만들 문제 원문을 붙여 주세요. 정답도 함께 적어 주시면 더 정확합니다.'];
+    return { course: /확통/.test(all) ? '확률과 통계' : null, problems: [], intent, defaults_used, questions: q, route: 'ask', questions_text: `1. ${q[0]}`, remaining: [] };
   }
   const lastBot = [...history].reverse().find((h) => h.role === 'tutorlab')?.text || '';
   const confirming = /정답 확인이 필요/.test(lastBot);
-  const problems = found.map(({ sample, src, no }) => {
+  const problems = todo.slice(0, 1).map(({ sample, src, no }) => {
     let given = answerIn(src === message ? message : src);
     if (confirming) {
       const line = lastBot.split('\n').find((l) => l.startsWith(`- ${no}번`));
@@ -118,7 +157,7 @@ function p1({ message, history }) {
     }
     return { no, type: sample.type, text: sample.text, given_answer: given };
   });
-  return { course: found[0].sample.course, problems, intent, defaults_used, questions: [], route: 'solve', questions_text: '' };
+  return { course: todo[0].sample.course, problems, intent, defaults_used, questions: [], route: 'solve', questions_text: '', remaining: todo.slice(1).map((f) => f.no) };
 }
 
 /* ---------------- P2 · P3 · P4 ---------------- */

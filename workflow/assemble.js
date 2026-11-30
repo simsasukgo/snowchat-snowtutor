@@ -7,6 +7,7 @@ const {
   teacherSettings,
   SETTINGS_LINES,
   STUDIO_STEPS,
+  STUDIO_LIMITS,
   recommendedQuestions,
   fillTemplate,
 } = require('./template');
@@ -21,6 +22,13 @@ const STATUS_LABEL = {
 };
 
 const cell = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+const hasConcepts = (plans) => plans.some((p) => (p.steps || []).some((s) => s.kind || s.concept));
+
+/** 단계 머리줄: 개념 단계표(C-6)면 "개념: 피벗" / "과제", 아니면 목표만 */
+function stepHead(s) {
+  const label = s.kind === 'task' ? '과제' : s.concept ? `개념: ${s.concept}` : '';
+  return `[${s.id}단계] ${label ? `${label} | ` : ''}목표: ${s.goal || '-'}`;
+}
 
 /** 시스템 프롬프트 안의 [문제와 단계표] — 사람이 읽기 쉽고 JSON보다 짧은 형식 */
 function renderProblemBlock(problem, plan) {
@@ -30,10 +38,12 @@ function renderProblemBlock(problem, plan) {
   out.push(`최종 답: ${plan.final_answer}`);
   out.push(`전체 단계: ${plan.steps.length}`);
   for (const s of plan.steps) {
-    out.push(`[${s.id}단계] 목표: ${s.goal || '-'}`);
+    out.push(stepHead(s));
     out.push(`질문: ${s.question}`);
     out.push(`기대 답: ${s.expected}${s.accept?.length ? ` | 허용 답: ${s.accept.join('; ')}` : ''}`);
     for (const m of s.common_mistakes || []) out.push(`흔한 오답: "${m.wrong}" → ${m.diagnosis} → 진단 힌트: ${m.hint}`);
+    const f = s.foundation;
+    if (f?.question) out.push(`기초 질문(막힐 때${f.concept ? ` · 개념: ${f.concept}` : ''}): ${f.question} | 기초 기대 답: ${f.expected ?? '-'}${f.accept?.length ? ` | 기초 허용 답: ${f.accept.join('; ')}` : ''}`);
     out.push(`힌트: ① ${s.hints?.[0] ?? ''} ② ${s.hints?.[1] ?? ''} ③ ${s.hints?.[2] ?? ''}`);
   }
   return out.join('\n');
@@ -63,14 +73,24 @@ function answerCheckLines(intentConfig, checks, plans) {
 }
 
 function summaryTable(plans) {
-  const rows = ['| 문제 | 단계 | 학생에게 할 질문 | 기대 답 | 대비한 흔한 오답 |', '|---|---|---|---|---|'];
+  const concept = hasConcepts(plans);
+  const rows = concept
+    ? ['| 문제 | 단계 | 개념 | 학생에게 할 질문 | 기대 답 | 대비한 흔한 오답 |', '|---|---|---|---|---|---|']
+    : ['| 문제 | 단계 | 학생에게 할 질문 | 기대 답 | 대비한 흔한 오답 |', '|---|---|---|---|---|'];
   for (const plan of plans) {
     for (const s of plan.steps) {
       const cm = (s.common_mistakes || []).map((m) => `${m.wrong} (${m.diagnosis})`).join(', ');
-      rows.push(`| ${plan.no}번 | ${s.id} | ${cell(s.question)} | ${cell(s.expected)} | ${cell(cm)} |`);
+      const label = s.kind === 'task' ? '과제' : s.concept || '-';
+      rows.push(`| ${plan.no}번 | ${s.id} |${concept ? ` ${cell(label)} |` : ''} ${cell(s.question)} | ${cell(s.expected)} | ${cell(cm)} |`);
     }
   }
   return rows.join('\n');
+}
+
+/** C-1 (나) 한 번에 한 문제: 남은 문제 안내 줄 */
+function remainingLine(intentConfig) {
+  const rest = intentConfig.remaining || [];
+  return rest.length ? `남은 문제: ${rest.map((n) => `${n}번`).join(', ')} — "다음 문제"라고 보내면 이어서 만듭니다. 튜터는 문제마다 따로 만드는 것을 권장합니다(튜터당 ${STUDIO_LIMITS.maxProblemsPerTutor}문제 이하, H-6).` : '';
 }
 
 /**
@@ -91,6 +111,8 @@ function assembleBundle(intentConfig, checks, plans, { fastModel, changes = [] }
   md.push('### 추천 질문', ...recommended_questions.map((q) => `- ${q}`), '');
   md.push('### 권장 설정', ...settings.map((s) => `- ${s}`), '');
   md.push('## 4. 수정 안내', '고칠 점을 말로 적어 주세요. 예: "2단계 힌트를 더 쉽게", "3단계 빼 줘", "다 풀면 정답 알려줘도 돼"');
+  const rest = remainingLine(intentConfig);
+  if (rest) md.push('', rest);
   return { text: md.join('\n'), system_prompt, recommended_questions, settings, char_count: system_prompt.length };
 }
 
@@ -104,13 +126,18 @@ function extractSystemPrompt(bundleText) {
   return m ? m[1] : '';
 }
 
+// 표기 차이(공백·대괄호·화살표, 끝의 괄호 설명)만 없앤 비교용 문자열 — p4check 와 같음
+const norm = (v) => String(v).replace(/→|->/g, ',').replace(/[\s`[\]]/g, '').toLowerCase();
+const forms = (v) => [norm(v), norm(String(v).replace(/\s\([^()]*\)\s*$/, ''))];
+
 /**
- * P4 단계표 구조 검사 — agent/v4_compare.js 의 p4check 와 같은 기준.
+ * P4 단계표 구조 검사 — agent/v4_compare.js 의 p4check 와 같은 규칙(12/1 동기화) + 개념 단계표(C-6) 검사.
  * solution(P2 출력)을 주면 기대 답이 풀이 결과와 맞는지도 본다(P4가 값을 새로 계산했는지 의심).
  */
-function validateStepPlan(plan, solution) {
+function validateStepPlan(plan, solution, finalRef) {
   const bad = [];
   const st = plan?.steps || [];
+  const finals = [plan?.final_answer, finalRef].filter(Boolean).flatMap(forms);
   if (st.length < 3 || st.length > 6) bad.push(`단계 수 ${st.length}`);
   st.forEach((x, i) => {
     const n = i + 1;
@@ -120,33 +147,46 @@ function validateStepPlan(plan, solution) {
     if (cm < 1 || cm > 3) bad.push(`${n}단계 흔한 오답 ${cm}개`);
     const text = [x.goal, x.question, ...(x.hints || []), ...(x.common_mistakes || []).map((m) => `${m.diagnosis}${m.hint}`)].join(' ');
     if (/[一-鿿぀-ヿ]/.test(text)) bad.push(`${n}단계에 한자·일본어 섞임`);
+    if (/\d\s*[×÷*+/-]\s*\d[^,]*=/.test(String(x.expected || ''))) bad.push(`${n}단계 기대 답에 식과 값이 함께 있음`);
     if (String(x.expected || '').length > 40) bad.push(`${n}단계 기대 답이 문장처럼 김`);
     if ((x.accept || []).length > 3) bad.push(`${n}단계 허용 답 3개 초과`);
     const e = String(x.expected || '').trim();
-    if (/\d/.test(e) && e.length >= 2) {
-      if (String(x.question || '').includes(e)) bad.push(`${n}단계 질문에 기대 답 노출`);
-      if (String(x.hints?.[2] || '').includes(e)) bad.push(`${n}단계 힌트3에 기대 답 노출`);
-    }
+    const num = /\d/.test(e) && e.length >= 2;
+    if (num && String(x.question || '').includes(e)) bad.push(`${n}단계 질문에 기대 답 노출`);
+    if (num && String(x.hints?.[2] || '').includes(e)) bad.push(`${n}단계 힌트3에 기대 답 노출`);
+    const wrongs = (x.common_mistakes || []).map((m) => norm(m.wrong || ''));
+    if (wrongs.some((w) => finals.includes(w))) bad.push(`${n}단계 흔한 오답이 최종 답과 같음`);
+    else if (wrongs.some((w) => [x.expected, ...(x.accept || [])].filter(Boolean).flatMap(forms).includes(w))) bad.push(`${n}단계 흔한 오답이 기대 답·허용 답과 같음`);
+    const dh = (x.common_mistakes || []).map((m) => String(m.hint || ''));
+    if (dh.some((h) => !/얼마|무엇|뭐|뭘|어느|어떤|어떻게|어디|몇|누구|언제/.test(h) || /않(?:을까|나|니|는지)요?\s*[?？]\s*$/.test(h))) bad.push(`${n}단계 진단 힌트가 예/아니오 질문일 수 있음`);
+    if (num && dh.some((h) => h.includes(e))) bad.push(`${n}단계 진단 힌트에 기대 답 노출`);
+    // 개념 단계표(C-6): kind·concept·foundation
+    if (x.kind && !['concept', 'task'].includes(x.kind)) bad.push(`${n}단계 kind 값(${x.kind})이 concept/task가 아님`);
+    if (x.kind === 'concept' && !x.concept) bad.push(`${n}단계 개념 이름(concept) 없음`);
+    if (x.foundation && (!x.foundation.question || x.foundation.expected == null || x.foundation.expected === '')) bad.push(`${n}단계 기초 질문(foundation)의 질문/기대 답 비어 있음`);
   });
+  if (st.some((x) => x.kind) && st.length && st[st.length - 1].kind !== 'task') bad.push('마지막 단계 kind가 task가 아님');
   if (st.length && !same(st[st.length - 1].expected, plan.final_answer)) bad.push(`마지막 단계 기대 답(${st[st.length - 1].expected})이 최종 답과 다름`);
   if (solution?.steps?.length) {
     const res = solution.steps.map((x) => x.result);
-    const unmatched = st.filter((x) => !res.some((r) => same(x.expected, r) || String(r).includes(String(x.expected)) || String(x.expected).includes(String(r)))).length;
+    // 개념 단계(kind=concept)는 풀이 계산이 아니라 개념 확인이라 P2 결과와 대조하지 않는다.
+    const unmatched = st.filter((x) => x.kind !== 'concept' && !res.some((r) => same(x.expected, r) || String(r).includes(String(x.expected)) || String(x.expected).includes(String(r)))).length;
     if (unmatched) bad.push(`P2 풀이 결과와 안 맞는 기대 답 ${unmatched}개(재계산 의심, 사람이 확인)`);
   }
   return bad;
 }
 
-const RULE_LINES = TUTOR_TEMPLATE.split('\n').filter((l) => /^\d\. /.test(l) || /^- /.test(l));
+// 템플릿의 모든 고정 문장(자리표시자가 있는 줄은 자리표시자 앞부분)이 결과에 그대로 있어야 한다.
+const RULE_LINES = TUTOR_TEMPLATE.split('\n').map((l) => l.trim()).filter(Boolean);
 
 /**
  * 붙여넣기용 시스템 프롬프트 검사(P5 결과용).
- * - 자리표시자가 남아 있지 않은가 / 템플릿 규칙 문장이 그대로 있는가 / 문제·최종 답·기대 답이 모두 들어갔는가 / 길이
+ * - 자리표시자가 남아 있지 않은가 / 템플릿 문장이 그대로 있는가 / 문제·최종 답·기대 답이 모두 들어갔는가 / 길이·문제 수·추천 질문(H-6)
  */
-function validateBundle(systemPrompt, intentConfig, plans, { charLimit = Number(process.env.STUDIO_PROMPT_LIMIT) || 8000 } = {}) {
+function validateBundle(systemPrompt, intentConfig, plans, { charLimit = STUDIO_LIMITS.promptChars, questions } = {}) {
   const p = String(systemPrompt ?? '');
   const issues = [];
-  if (!p.trim()) return { ok: false, issues: ['시스템 프롬프트를 찾지 못함'], char_count: 0 };
+  if (!p.trim()) return { ok: false, issues: ['시스템 프롬프트를 찾지 못함'], warnings: [], char_count: 0 };
   if (/\{\{[^{}]+\}\}/.test(p)) issues.push('채워지지 않은 자리표시자가 남음');
   for (const line of RULE_LINES) {
     const fixed = line.replace(/\{\{[^{}]+\}\}.*/, '').trim();
@@ -160,7 +200,14 @@ function validateBundle(systemPrompt, intentConfig, plans, { charLimit = Number(
   }
   const policy = FINAL_POLICY_TEXT[intentConfig.intent.final_answer_policy] || FINAL_POLICY_TEXT.never;
   if (!p.includes(policy)) issues.push('최종 답 공개 정책 문장이 다름');
-  const warnings = p.length > charLimit ? [`길이 ${p.length}자 > 기준 ${charLimit}자 (V-1 결과로 기준 조정 필요)`] : [];
+  if (questions) {
+    if (questions.length > STUDIO_LIMITS.maxQuestions) issues.push(`추천 질문 ${questions.length}개 > 스튜디오 최대 ${STUDIO_LIMITS.maxQuestions}개(H-6)`);
+    const long = questions.filter((q) => q.length > STUDIO_LIMITS.questionChars);
+    if (long.length) issues.push(`추천 질문 ${STUDIO_LIMITS.questionChars}자 초과 ${long.length}개(H-6)`);
+  }
+  const warnings = [];
+  if (p.length > charLimit) warnings.push(`길이 ${p.length.toLocaleString()}자 > 기준 ${charLimit.toLocaleString()}자 — 문제를 나눠 튜터 2개로 만드세요(H-6)`);
+  if (plans.length > STUDIO_LIMITS.maxProblemsPerTutor) warnings.push(`튜터 하나에 ${plans.length}문제 — 튜터당 ${STUDIO_LIMITS.maxProblemsPerTutor}문제 이하 권장(H-6)`);
   return { ok: issues.length === 0, issues, warnings, char_count: p.length };
 }
 
@@ -172,5 +219,6 @@ module.exports = {
   validateStepPlan,
   validateBundle,
   summaryTable,
+  remainingLine,
   RULE_LINES,
 };
