@@ -28,5 +28,35 @@
   "final_answer": "16 → 56 → 23",
   "wrong_answer": "23",
   "mid_wrong": "16"
+ },
+ {
+  "id": "S-4",
+  "no": 4,
+  "kind": "value",
+  "type": "calculation",
+  "text": "12V 전원에 4Ω 저항 R1과, 6Ω(R2)·3Ω(R3)를 병렬로 묶은 부분이 직렬로 연결되어 있다. R2에 흐르는 전류는?",
+  "final_answer": "2/3 A (약 0.67 A)",
+  "wrong_answer": "2 A",
+  "mid_wrong": "13Ω"
+ },
+ {
+  "id": "S-5",
+  "no": 5,
+  "kind": "sequence",
+  "type": "trace",
+  "text": "방향 그래프의 간선이 A→B 4, A→C 2, C→B 1, B→D 5, C→D 8, C→E 10, D→E 2일 때, A에서 다익스트라 알고리즘을 실행한다. 정점이 확정되는 순서와 각 정점의 최단 거리는?",
+  "final_answer": "확정 순서 A, C, B, D, E / 거리 A 0, B 3, C 2, D 8, E 10",
+  "wrong_answer": "A 0, B 4, C 2, D 9, E 11",
+  "mid_wrong": "C 확정, B 4, D 10, E 12"
+ },
+ {
+  "id": "S-6",
+  "no": 6,
+  "kind": "sequence",
+  "type": "trace",
+  "text": "배열 [5, 2, 4, 6, 1, 3]을 삽입 정렬로 오름차순 정렬한다. 4번째 패스(i = 4, 원소 1을 끼워 넣음)가 끝난 뒤 배열은?",
+  "final_answer": "[1, 2, 4, 5, 6, 3]",
+  "wrong_answer": "[1, 2, 3, 4, 5, 6]",
+  "mid_wrong": "[1, 2, 4, 6, 5, 3]"
  }
 ]

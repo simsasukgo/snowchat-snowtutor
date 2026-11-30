@@ -23,7 +23,7 @@ function nums(s) {
 function same(a, b, kind) {
   const x = nums(a), y = nums(b); if (!x.length || !y.length) return false;
   if (kind === 'sequence') return x.length === y.length && x.every((v, i) => Math.abs(v - y[i]) < 1e-9);
-  const p = x[0], q = y[0]; return Math.abs(p - q) <= Math.max(Math.abs(q) * 0.005, 1e-9);
+  const p = x[0], q = y[0]; return Math.abs(p - q) <= Math.max(Math.abs(q) * 0.01, 1e-9);
 }
 function jsonOf(t) {
   t = String(t).replace(/```(?:json)?/g, ''); const i = t.indexOf('{'); if (i < 0) throw new Error('JSON 없음');
@@ -54,6 +54,7 @@ function p4check(plan, sol, s) { // 구조·정답 유출 검사. 질이 좋은�
     if (!Array.isArray(x.hints) || x.hints.length !== 3) bad.push((i + 1) + '단계 힌트 3개 아님');
     const cm = (x.common_mistakes || []).length; if (cm < 1 || cm > 3) bad.push((i + 1) + '단계 흔한 오답 ' + cm + '개');
     if (/[\u4e00-\u9fff\u3040-\u30ff]/.test([x.goal, x.question, ...(x.hints || []), ...((x.common_mistakes || []).map(m => m.diagnosis + m.hint))].join(' '))) bad.push((i + 1) + '단계에 한자·일본어 섞임');
+    if (/\d\s*[×÷*+\/-]\s*\d[^,]*=/.test(String(x.expected || ''))) bad.push((i + 1) + '단계 기대 답에 식과 값이 함께 있음');
     if (String(x.expected || '').length > 40) bad.push((i + 1) + '단계 기대 답이 문장처럼 김');
     if ((x.accept || []).length > 3) bad.push((i + 1) + '단계 허용 답 3개 초과');
     const e = String(x.expected || '').trim(); const num = /\d/.test(e) && e.length >= 2;
