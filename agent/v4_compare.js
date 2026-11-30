@@ -20,8 +20,17 @@ function nums(s) {
   while ((m = re.exec(t))) out.push(m[1] !== undefined ? +m[1] / +m[2] : (m[4] ? +m[3] / 100 : +m[3]));
   return out;
 }
+function labels(s) { // "B 3", "B(3)", "B: 3" 꼴의 (정점, 거리) 쌍
+  const m = {}; for (const x of String(s).matchAll(/(?<![A-Za-z])([A-Z])[\s():=,]{0,3}(\d+(?:\.\d+)?)/g)) m[x[1]] = +x[2];
+  return m;
+}
+const letters = s => (String(s).match(/(?<![A-Za-z])[A-Z](?![A-Za-z])/g) || []).join('');
 function same(a, b, kind) {
   const x = nums(a), y = nums(b); if (!x.length || !y.length) return false;
+  if (kind === 'sequence') { // 기준 답 b에 정점별 값이 있으면 나열 순서와 상관없이 정점별로 비교하고, 확정 순서도 확인한다
+    const lb = labels(b), keys = Object.keys(lb);
+    if (keys.length >= 2) { const la = labels(a); return Object.keys(la).length === keys.length && keys.every(k => la[k] === lb[k]) && letters(a).includes([...new Set(letters(b))].join('')); }
+  }
   if (kind === 'sequence') return x.length === y.length && x.every((v, i) => Math.abs(v - y[i]) < 1e-9);
   const p = x[0], q = y[0]; return Math.abs(p - q) <= Math.max(Math.abs(q) * 0.01, 1e-9);
 }

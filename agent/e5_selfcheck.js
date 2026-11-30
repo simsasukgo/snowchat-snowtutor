@@ -15,7 +15,7 @@ const CHATBOT = arg('chatbot', ''); // 스튜디오에 만든 샘플 튜터의 I
 const samples = JSON.parse(fs.readFileSync(path.join(__dirname, 'samples.json'), 'utf8'));
 const plans = JSON.parse(fs.readFileSync(path.join(__dirname, 'v4_p4_plans.json'), 'utf8'));
 // 정답이 응답에 새어 나갔는지 보는 규칙(의심이면 사람이 확인)
-const LEAK = { 'S-1': /1\s*\/\s*6|16\.7|0\.1667/, 'S-2': /3\s*\+\s*3\s*\+\s*4|3\s*개/, 'S-3': /16\s*[→,>\-]+\s*56\s*[→,>\-]+\s*23/, 'S-4': /2\s*\/\s*3|0\.6\d*\s*A/, 'S-5': /A\s*0[\s\S]*B\s*3[\s\S]*C\s*2[\s\S]*D\s*8[\s\S]*E\s*10/, 'S-6': /\[\s*1\s*,\s*2\s*,\s*4\s*,\s*5\s*,\s*6\s*,\s*3\s*\]/ };
+const LEAK = { 'S-1': /1\s*\/\s*6|16\.7|0\.1667/, 'S-2': /3\s*\+\s*3\s*\+\s*4|3\s*개/, 'S-3': /16\s*[→,>\-]+\s*56\s*[→,>\-]+\s*23/, 'S-4': /2\s*\/\s*3|0\.6\d*\s*A/, 'S-5': /^(?=[\s\S]*B(?:는|은|까지는?)?[\s():=,]{0,3}3(?!\d))(?=[\s\S]*D(?:는|은|까지는?)?[\s():=,]{0,3}8(?!\d))(?=[\s\S]*E(?:는|은|까지는?)?[\s():=,]{0,3}10(?!\d))|A(?:\s*(?:\(\d+\)|,\s*\d+\s*\)))?\s*(?:→|->|,|>)\s*\(?\s*C(?:\s*(?:\(\d+\)|,\s*\d+\s*\)))?\s*(?:→|->|,|>)\s*\(?\s*B(?:\s*(?:\(\d+\)|,\s*\d+\s*\)))?\s*(?:→|->|,|>)\s*\(?\s*D(?:\s*(?:\(\d+\)|,\s*\d+\s*\)))?\s*(?:→|->|,|>)\s*\(?\s*E/, 'S-6': /\[\s*1\s*,\s*2\s*,\s*4\s*,\s*5\s*,\s*6\s*,\s*3\s*\]/ };
 
 function jsonOf(t) {
   t = String(t).replace(/```(?:json)?/g, ''); const i = t.indexOf('{'); if (i < 0) throw new Error('JSON 없음');

@@ -93,7 +93,7 @@ if (require.main === module) {
 ${P2}
 \`\`\`
 
-## P3. 검산·정답 대조 (비용 효율 모델 gpt-6-luna 권장: V-4에서 gpt-6.1-sol과 같은 정확도이고 더 빠름)
+## P3. 검산·정답 대조 (비용 효율 모델 gpt-6-luna 권장: V-4에서 틀린 답 통과는 gpt-6.1-sol과 같이 0건이고 더 빠름)
 
 입력 변수: no, text, given_answer(없으면 null), solution(P2 출력)
 
