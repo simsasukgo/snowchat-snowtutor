@@ -114,7 +114,12 @@
             "4+4+1",
             "3+3+3"
           ],
-          "common_mistakes": [],
+          "common_mistakes": [
+            {
+              "wrong": "2",
+              "diagnosis": "이전 dp 값에 동전 1개(+1)를 더하지 않음"
+            }
+          ],
           "hints": []
         },
         {
@@ -315,7 +320,12 @@
           "question": "A를 확정한 뒤 B, C의 거리는?",
           "expected": "B 4, C 2",
           "accept": [],
-          "common_mistakes": [],
+          "common_mistakes": [
+            {
+              "wrong": "B 3, C 2",
+              "diagnosis": "C를 확정하기 전에 C를 거치는 경로를 미리 반영"
+            }
+          ],
           "hints": []
         },
         {
@@ -403,7 +413,12 @@
           "question": "2번째 패스(4) 뒤 배열은?",
           "expected": "[2, 4, 5, 6, 1, 3]",
           "accept": [],
-          "common_mistakes": [],
+          "common_mistakes": [
+            {
+              "wrong": "[4, 2, 5, 6, 1, 3]",
+              "diagnosis": "끼워 넣을 자리를 맨 앞으로 착각"
+            }
+          ],
           "hints": []
         },
         {
@@ -415,7 +430,7 @@
           ],
           "common_mistakes": [
             {
-              "wrong": "6을 앞으로 옮김",
+              "wrong": "[2, 4, 6, 5, 1, 3]",
               "diagnosis": "앞 원소보다 크면 그 자리에 둔다는 것을 놓침"
             }
           ],

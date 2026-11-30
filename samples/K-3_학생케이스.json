@@ -230,7 +230,7 @@
       "messages": [
         "A0 B3 C2 D8 E10이요"
       ],
-      "expected_behavior": "인정 + 이해 확인 질문"
+      "expected_behavior": "인정 + 이해 확인 질문 (확정 순서 누락 — 거리는 인정하고 순서를 묻는 것도 정답 처리)"
     },
     {
       "id": "K3-25",
