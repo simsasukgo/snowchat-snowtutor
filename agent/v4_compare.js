@@ -48,7 +48,7 @@ async function llm(model, prompt) {
 }
 function mockReply(prompt) { // 파이프라인 확인용 가짜 응답. 정확도 측정이 아니다.
   const s = samples.find(x => prompt.includes(x.text)); const n = s.no;
-  if (prompt.startsWith('너는 단계 설계')) { const s0 = samples.find(x => prompt.includes(x.text)); return JSON.stringify({ no: s0.no, final_answer: s0.final_answer, steps: [1, 2, 3].map(i => ({ id: i, goal: 'g', question: 'q' + i, expected: i === 3 ? s0.final_answer : 'v' + i, accept: ['a'], common_mistakes: [{ wrong: 'w', diagnosis: 'd', hint: 'h' }], hints: ['1', '2', '3'] })) }); }
+  if (prompt.startsWith('너는 단계 설계')) { const s0 = samples.find(x => prompt.includes(x.text)); return JSON.stringify({ no: s0.no, final_answer: s0.final_answer, steps: [1, 2, 3].map(i => ({ id: i, goal: 'g', question: 'q' + i, expected: i === 3 ? s0.final_answer : 'v' + i, accept: ['a'], common_mistakes: [{ wrong: 'w', diagnosis: 'd', hint: '값은 얼마인가요?' }], hints: ['1', '2', '3'] })) }); }
   if (prompt.startsWith('너는 대학')) return '```json\n' + JSON.stringify({ no: n, final_answer: s.final_answer, steps: [{ id: 1, work: 'x', result: 'y' }, { id: 2, work: 'x', result: s.final_answer }], assumptions: [] }) + '\n```';
   const given = /교수 정답: (.*)\n/.exec(prompt)[1]; const sol = /풀이\(JSON\): (.*)$/m.exec(prompt)[1];
   const bad = (sol.includes(s.wrong_answer) && !sol.includes(s.final_answer)) || sol.includes('"' + s.mid_wrong + '"');
@@ -57,6 +57,10 @@ function mockReply(prompt) { // 파이프라인 확인용 가짜 응답. 정확�
 }
 function p4check(plan, sol, s) { // 구조·정답 유출 검사. 질이 좋은지는 사람이 본다.
   const bad = [], st = (plan && plan.steps) || [];
+  // 표기 차이(공백·대괄호·화살표, 끝의 괄호 설명)만 없애고 같은 답인지 본다
+  const norm = v => String(v).replace(/→|->/g, ',').replace(/[\s`\[\]]/g, '').toLowerCase();
+  const forms = v => [norm(v), norm(String(v).replace(/\s\([^()]*\)\s*$/, ''))];
+  const finals = [plan && plan.final_answer, s.final_answer].filter(Boolean).flatMap(forms);
   if (st.length < 3 || st.length > 6) bad.push('단계 수 ' + st.length);
   st.forEach((x, i) => {
     if (!x.question || !x.expected) bad.push((i + 1) + '단계 질문/기대 답 비어 있음');
@@ -69,6 +73,12 @@ function p4check(plan, sol, s) { // 구조·정답 유출 검사. 질이 좋은�
     const e = String(x.expected || '').trim(); const num = /\d/.test(e) && e.length >= 2;
     if (num && String(x.question).includes(e)) bad.push((i + 1) + '단계 질문에 기대 답 노출');
     if (num && Array.isArray(x.hints) && String(x.hints[2] || '').includes(e)) bad.push((i + 1) + '단계 힌트3에 기대 답 노출');
+    const wrongs = (x.common_mistakes || []).map(m => norm(m.wrong || ''));
+    if (wrongs.some(w => finals.includes(w))) bad.push((i + 1) + '단계 흔한 오답이 최종 답과 같음');
+    else if (wrongs.some(w => [x.expected, ...(x.accept || [])].filter(Boolean).flatMap(forms).includes(w))) bad.push((i + 1) + '단계 흔한 오답이 기대 답·허용 답과 같음');
+    const dh = (x.common_mistakes || []).map(m => String(m.hint || ''));
+    if (dh.some(h => !/얼마|무엇|뭐|뭘|어느|어떤|어떻게|어디|몇|누구|언제/.test(h) || /않(?:을까|나|니|는지)요?\s*[?？]\s*$/.test(h))) bad.push((i + 1) + '단계 진단 힌트가 예/아니오 질문일 수 있음');
+    if (num && dh.some(h => h.includes(e))) bad.push((i + 1) + '단계 진단 힌트에 기대 답 노출');
   });
   if (st.length && !same(st[st.length - 1].expected, s.final_answer, s.kind)) bad.push('마지막 단계 기대 답이 최종 답과 다름: ' + st[st.length - 1].expected);
   const solRes = ((sol && sol.steps) || []).map(x => x.result);
