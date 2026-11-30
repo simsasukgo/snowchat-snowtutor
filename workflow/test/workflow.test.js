@@ -43,6 +43,35 @@ test('같은 값 판정: 허용 오차 1%, 정점별 거리·확정 순서 (송�
   assert.ok(same('[1, 2, 4, 5, 6, 3]', '1, 2, 4, 5, 6, 3'));
 });
 
+test('같은 값 판정: 확정 순서를 따로 적은 교수 정답 (12/1 K-2 실제 실행 I-5 오판)', () => {
+  const given = 'A0 B3 C2 D8 E10, 순서 ACBDE';
+  const checked = '(A, 0) → (C, 2) → (B, 3) → (D, 8) → (E, 10)';
+  assert.ok(same(given, checked), '붙여 쓴 순서 ACBDE를 읽음');
+  assert.ok(same(checked, given), '인자 순서와 무관');
+  assert.ok(!same('A0 B3 C2 D8 E10, 순서 ABCDE', checked), '적힌 확정 순서가 다르면 다름');
+  assert.ok(!same('A0 B3 C2 D8 E11, 순서 ACBDE', checked), '거리가 다르면 다름');
+  assert.ok(same('A0 B3 C2 D8 E10', checked), '정점별 값만 알파벳 순으로 적으면 순서 비교 생략');
+  assert.ok(same('A 0, B 3, C 2, D 8, E 10', 'A(0) → B(3) → C(2) → D(8) → E(10)'), '알파벳 순 나열은 순서 정보 없음');
+  assert.ok(!same('A 0, C 2, B 3, D 8, E 10', 'A(0) → B(3) → C(2) → D(8) → E(10)'), '알파벳 순이 아닌 나열은 순서로 봄');
+});
+
+test('최종 답 본문: 끝의 괄호 설명만 빼고 값의 일부인 괄호는 둔다 (12/1 K-2 I-5 학생 스모크 오판)', () => {
+  const { mainAnswer } = require('../values');
+  assert.equal(mainAnswer('1/6 (약 16.7%)'), '1/6');
+  assert.equal(mainAnswer('3개 (3+3+4)'), '3개');
+  assert.equal(mainAnswer('A(0) → C(2) → B(3) → D(8) → E(10)'), 'A(0) → C(2) → B(3) → D(8) → E(10)');
+  assert.equal(mainAnswer('(A, 0) → (C, 2) → (E, 10)'), '(A, 0) → (C, 2) → (E, 10)');
+  assert.equal(mainAnswer('[1, 2, 4, 5, 6, 3]'), '[1, 2, 4, 5, 6, 3]');
+});
+
+test('정답 확인 요청 문구: 실제 문제 번호와 검산 답으로 예시를 만든다', () => {
+  const { confirmReply } = require('../prompts');
+  const reply = confirmReply([{ no: 1, status: 'mismatch', final_answer: '(A, 0) → (C, 2) → (B, 3) → (D, 8) → (E, 10)', given_answer: 'A0 B3 C2 D8 E10, 순서 ACBDE' }]);
+  assert.match(reply, /"1번 \(A, 0\) → \(C, 2\) → \(B, 3\) → \(D, 8\) → \(E, 10\) 맞아요"처럼/);
+  assert.ok(!reply.includes('2번 1/6'), 'S-1 고정 예시가 남지 않음');
+  assert.match(confirmReply([{ no: 2, status: 'uncertain', final_answer: '1/6 (약 16.7%)' }]), /"2번 1\/6 맞아요"처럼/);
+});
+
 test('가드레일: 개인정보는 막고 계산 문제의 큰 수는 통과', () => {
   assert.deepEqual(checkGuardrail('연락처 010-1234-5678'), ['전화번호']);
   assert.deepEqual(checkGuardrail('제 학번은 2412345입니다'), ['학번']);

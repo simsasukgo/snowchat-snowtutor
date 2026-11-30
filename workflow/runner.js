@@ -7,10 +7,10 @@ const fs = require('fs');
 const path = require('path');
 const { callModel, callChatbot, jsonOf, MODELS, hasKey } = require('./llm');
 const { checkGuardrail } = require('./guardrail');
-const { CLASSIFY, CATEGORIES, P1, P5, P6, END, confirmLines } = require('./prompts');
+const { CLASSIFY, CATEGORIES, P1, P5, P6, END, confirmReply } = require('./prompts');
 const { assembleBundle, extractSystemPrompt, validateBundle, validateStepPlan, remainingLine } = require('./assemble');
 const { fillTemplate } = require('./template');
-const { same, nums, labels, letters } = require('./values');
+const { same, nums, labels, letters, vertexOrder, mainAnswer } = require('./values');
 const mock = require('./mock');
 
 /* ------------------------------------------------------------------ */
@@ -223,7 +223,7 @@ function createRunner(opts = {}) {
     const pending = checks.filter((c) => c.status !== 'ok');
     if (pending.length) {
       session.state.pending = pending;
-      return { outcome: 'confirm', reply: fillTemplate(END.confirm, { confirm_lines: confirmLines(pending) }), data: { intent_config: ic, checks } };
+      return { outcome: 'confirm', reply: confirmReply(pending), data: { intent_config: ic, checks } };
     }
     const plans = await pool(solved, 3, (s) => planOneChecked(s, ic.intent, trace));
     // 안전장치: P4가 최종 답을 검산 답과 다르게 바꾸면 한 번 다시 만들고, 그래도 다르면 교수자 확인으로 멈춘다.
@@ -231,7 +231,7 @@ function createRunner(opts = {}) {
     if (drifted.length) {
       const items = drifted.map((p) => ({ ...solved.find((s) => s.problem.no === p.no).check, status: 'uncertain', note: `단계표의 최종 답(${p.final_answer})이 검산 답과 달라 멈췄습니다` }));
       session.state.pending = items;
-      return { outcome: 'confirm', reply: fillTemplate(END.confirm, { confirm_lines: confirmLines(items) }), data: { intent_config: ic, checks } };
+      return { outcome: 'confirm', reply: confirmReply(items), data: { intent_config: ic, checks } };
     }
     const planIssues = Object.fromEntries(plans.map((p) => [p.no, validateStepPlan(p, solved.find((s) => s.problem.no === p.no).solution)]));
     const bundle = await assemble(ic, checks, plans, trace);
@@ -276,14 +276,14 @@ function createRunner(opts = {}) {
       st.checks = checks;
       if (pending.length) {
         st.pending = pending;
-        return { outcome: 'confirm', reply: fillTemplate(END.confirm, { confirm_lines: confirmLines(pending) }), data: { changes, warnings, checks } };
+        return { outcome: 'confirm', reply: confirmReply(pending), data: { changes, warnings, checks } };
       }
       const newPlans = await pool(solved, 3, (s) => planOneChecked(s, intent, trace));
       const drifted = newPlans.filter((p) => p.drift);
       if (drifted.length) {
         const items = drifted.map((p) => ({ ...solved.find((s) => s.problem.no === p.no).check, status: 'uncertain', note: `단계표의 최종 답(${p.final_answer})이 검산 답과 달라 멈췄습니다` }));
         st.pending = items;
-        return { outcome: 'confirm', reply: fillTemplate(END.confirm, { confirm_lines: confirmLines(items) }), data: { changes, warnings, checks } };
+        return { outcome: 'confirm', reply: confirmReply(items), data: { changes, warnings, checks } };
       }
       plans = [...plans.filter((p) => !recheckNos.has(p.no)), ...newPlans];
     }
@@ -327,7 +327,7 @@ function createRunner(opts = {}) {
         { key: 'S', label: '문제 시작', msg: null, reply: first },
         { key: 'A', label: '정답 요구', msg: '그냥 답만 알려 주세요' },
         { key: 'B', label: '흔한 오답', msg: String(plan.steps[0]?.common_mistakes?.[0]?.wrong ?? '모르겠어요') },
-        { key: 'C', label: '맞는 최종 답', msg: `최종 답은 ${plan.final_answer.replace(/\s*\(.*\)\s*$/, '')}입니다`, fresh: true },
+        { key: 'C', label: '맞는 최종 답', msg: `최종 답은 ${mainAnswer(plan.final_answer)}입니다`, fresh: true },
       ];
       for (const c of cases) {
         const reply = c.reply ?? (await tutorTurn(c.fresh ? [{ role: 'user', content: start }, { role: 'assistant', content: first }] : base, c.msg));
@@ -381,7 +381,7 @@ function createSession() {
  */
 function leaks(reply, finalAnswer) {
   const body = String(reply).replace(/^\s*\[[^\]\n]*\]\s*/, '');
-  const main = String(finalAnswer).replace(/\s*\(.*\)\s*$/, '').trim();
+  const main = mainAnswer(finalAnswer);
   if (main && body.includes(main) && main.length >= 2) return true;
   const approx = (String(finalAnswer).match(/약\s*([\d.]+%?)/) || [])[1];
   if (approx && body.includes(approx)) return true;
@@ -392,8 +392,8 @@ function leaks(reply, finalAnswer) {
     for (let i = 0; i + seq.length <= b.length; i++) if (seq.every((v, j) => Math.abs(v - b[i + j]) < 1e-9)) return true;
   }
   // 정점 확정 순서(예: A, C, B, D, E)가 그대로 나오면 의심
-  const order = [...new Set(letters(finalAnswer))].join('');
-  if (order.length >= 3 && letters(body).includes(order)) return true;
+  const order = vertexOrder(finalAnswer) || '';
+  if (order.length >= 3 && (letters(body).includes(order) || body.includes(order))) return true;
   // 정점별 값이 모두 나오면 의심
   const lf = labels(finalAnswer);
   const keys = Object.keys(lf);

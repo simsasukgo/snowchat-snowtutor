@@ -2,6 +2,7 @@
 // P2·P3·P4 는 송은지 agent/p234.js 를 그대로 쓴다.
 // 스튜디오에 붙여넣을 문서는 `node workflow/build-studio-doc.js` 로 다시 만든다.
 const { TUTOR_TEMPLATE, FINAL_POLICY_TEXT, AFTER_HINTS_TEXT } = require('./template');
+const { mainAnswer } = require('./values');
 
 /* ------------------------------------------------------------------ */
 /* 분류 노드                                                           */
@@ -220,7 +221,7 @@ const END = {
   blocked:
     '개인정보(이름·학번·연락처 등)로 보이는 내용이 있어 처리하지 않았습니다. 해당 부분을 지우고 다시 보내 주세요.\n대회 기간에는 팀이 만든 샘플 문제만 입력해 주세요.',
   ask: '튜터를 만들기 전에 확인할 것이 있습니다.\n{{questions_text}}',
-  confirm: '## 정답 확인이 필요합니다\n{{confirm_lines}}\n\n교수님 정답이 맞으면 정답을 다시 적어 주시고, 튜터랩 답이 맞으면 "2번 1/6 맞아요"처럼 답해 주세요. 확인한 답으로 단계표를 만듭니다.',
+  confirm: '## 정답 확인이 필요합니다\n{{confirm_lines}}\n\n교수님 정답이 맞으면 정답을 다시 적어 주시고, 튜터랩 답이 맞으면 "{{confirm_example}}"처럼 답해 주세요. 확인한 답으로 단계표를 만듭니다.',
   other:
     'SNOW 튜터랩은 문제와 지도 의도를 받아, 학생에게 단계별로 질문하는 튜터 지침을 만들어 드립니다.\n예: "확통 과제 2번. 답은 주지 말고 단계별로 물어보게 해줘. 문제: …"\n정답을 함께 적어 주시면 더 정확합니다. 계산형·절차 추적형 문제를 지원합니다.',
   no_plan: '아직 만든 단계표가 없습니다. 먼저 문제를 보내 주세요.',
@@ -239,4 +240,16 @@ function confirmLines(items) {
     .join('\n');
 }
 
-module.exports = { CATEGORIES, CLASSIFY_GUIDE, CLASSIFY, P1, P5, P5_INPUTS, P6, END, STATUS_TEXT, confirmLines };
+/** 정답 확인 답변 예시: 실제 첫 문제 번호와 검산 답("1/6 (약 16.7%)"의 끝 괄호 설명은 뺌) */
+function confirmExample(items) {
+  const c = items[0] || {};
+  const answer = mainAnswer(c.final_answer || '');
+  return answer ? `${c.no}번 ${answer} 맞아요` : `${c.no}번 튜터랩 답이 맞아요`;
+}
+
+/** 끝 노드(정답 확인 요청) 문구 */
+function confirmReply(items) {
+  return END.confirm.replace('{{confirm_lines}}', () => confirmLines(items)).replace('{{confirm_example}}', () => confirmExample(items));
+}
+
+module.exports = { CATEGORIES, CLASSIFY_GUIDE, CLASSIFY, P1, P5, P5_INPUTS, P6, END, STATUS_TEXT, confirmLines, confirmExample, confirmReply };

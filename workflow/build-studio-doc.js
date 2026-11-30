@@ -25,7 +25,7 @@ const NODES = [
 const ENDS = [
   ['끝: 차단', END.blocked],
   ['끝: 질문', END.ask.replace('{{questions_text}}', '{{input.parsed.questions_text}}')],
-  ['끝: 정답 확인 요청', '## 정답 확인이 필요합니다\n- {{input.parsed.no}}번: 튜터랩 검산 답 **{{input.parsed.final_answer}}** / 교수 정답 {{input.parsed.given_answer}} — {{input.parsed.note}}\n\n교수님 정답이 맞으면 정답을 다시 적어 주시고, 튜터랩 답이 맞으면 "2번 1/6 맞아요"처럼 답해 주세요. 확인한 답으로 단계표를 만듭니다.'],
+  ['끝: 정답 확인 요청', '## 정답 확인이 필요합니다\n- {{input.parsed.no}}번: 튜터랩 검산 답 **{{input.parsed.final_answer}}** / 교수 정답 {{input.parsed.given_answer}} — {{input.parsed.note}}\n\n교수님 정답이 맞으면 정답을 다시 적어 주시고, 튜터랩 답이 맞으면 "{{input.parsed.no}}번 {{input.parsed.final_answer}} 맞아요"처럼 답해 주세요. 확인한 답으로 단계표를 만듭니다.'],
   ['끝: 붙여넣기 묶음', '{{input}}   ← P5 텍스트 출력을 그대로 보냄 (V-2에서 긴 텍스트가 잘리지 않는지 확인)'],
   ['끝: 재입력 안내', '답이나 문제 조건이 바뀌는 수정은 다시 풀고 검산해야 합니다. 바뀐 문제와 정답을 새 메시지로 보내 주세요.'],
   ['끝: 안내', END.other],
