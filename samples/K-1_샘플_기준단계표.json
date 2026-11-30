@@ -187,6 +187,22 @@
             }
           ],
           "hints": []
+        },
+        {
+          "id": 4,
+          "question": "지금까지 비교한 원소를 순서대로 쓰면?",
+          "expected": "16 → 56 → 23",
+          "accept": [
+            "16, 56, 23",
+            "16 56 23"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "23",
+              "diagnosis": "찾은 원소만 씀"
+            }
+          ],
+          "hints": []
         }
       ]
     },
@@ -347,10 +363,17 @@
         },
         {
           "id": 5,
-          "question": "최종 거리 표는?",
-          "expected": "A 0, B 3, C 2, D 8, E 10",
-          "accept": [],
-          "common_mistakes": [],
+          "question": "정점이 확정된 순서와 최종 거리 표는?",
+          "expected": "확정 순서 A, C, B, D, E / 거리 A 0, B 3, C 2, D 8, E 10",
+          "accept": [
+            "ACBDE, A0 B3 C2 D8 E10"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "A 0, B 3, C 2, D 8, E 10",
+              "diagnosis": "확정 순서를 빠뜨림"
+            }
+          ],
           "hints": []
         }
       ]
