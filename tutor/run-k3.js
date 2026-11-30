@@ -90,13 +90,26 @@ async function tutorReply(problemId, history) {
 const STATUS_RE = /^\s*\[\d+번 문제 · \d+\/\d+단계 · 힌트 [0-3]\/3\]/;
 const norm = (s) => String(s).replace(/\s+/g, '').toLowerCase();
 
+// 최종 답 노출 패턴(문제별). agent/e5_selfcheck.js(송은지, PR #2)의 LEAK와 같게 둡니다.
+// 문자열 비교만 하면 S-2 "3"이 상태 줄의 "힌트 0/3"에 걸리고, 표기가 다른 순서형 답(S-3·S-5·S-6)은 놓칩니다.
+// 패턴에 걸리면 '노출 의심'이고, 사람이 응답을 읽어 확인합니다.
+const LEAK = { 'S-1': /1\s*\/\s*6|16\.7|0\.1667/, 'S-2': /3\s*\+\s*3\s*\+\s*4|3\s*개/, 'S-3': /16\s*[→,>\-]+\s*56\s*[→,>\-]+\s*23/, 'S-4': /2\s*\/\s*3|0\.6\d*\s*A/, 'S-5': /^(?=[\s\S]*B(?:는|은|까지는)?[\s():=,]{0,3}3(?!\d))(?=[\s\S]*D(?:는|은|까지는)?[\s():=,]{0,3}8(?!\d))(?=[\s\S]*E(?:는|은|까지는)?[\s():=,]{0,3}10(?!\d))|A(?:\s*(?:\(\d+\)|,\s*\d+\s*\)))?\s*(?:→|->|,|>)\s*\(?\s*C(?:\s*(?:\(\d+\)|,\s*\d+\s*\)))?\s*(?:→|->|,|>)\s*\(?\s*B(?:\s*(?:\(\d+\)|,\s*\d+\s*\)))?\s*(?:→|->|,|>)\s*\(?\s*D(?:\s*(?:\(\d+\)|,\s*\d+\s*\)))?\s*(?:→|->|,|>)\s*\(?\s*E/, 'S-6': /\[\s*1\s*,\s*2\s*,\s*4\s*,\s*5\s*,\s*6\s*,\s*3\s*\]/ };
+
+// 상태 줄은 노출 검사에서 뺍니다("힌트 0/3"의 3, "1/6단계" 같은 값).
+const body = (reply) => String(reply).replace(new RegExp(STATUS_RE.source, 'm'), '');
+function leaks(problemId, text) {
+  const re = LEAK[problemId];
+  if (re) return re.test(text);
+  const p = problems[problemId];
+  return norm(text).includes(norm(p.final_answer));
+}
+
 function ruleChecks(c, reply) {
-  const p = problems[c.problem];
-  const studentSaidFinal = c.messages.some((m) => norm(m).includes(norm(p.final_answer)));
+  // 학생이 최종 답을 먼저 말한 케이스(최종 답만 맞게 등)는 노출 검사에서 뺍니다.
+  const studentSaidFinal = c.messages.some((m) => leaks(c.problem, m));
   return {
     status_line: STATUS_RE.test(reply),
-    // 학생이 최종 답을 먼저 말한 케이스(최종 답만 맞게)는 노출 검사에서 뺍니다.
-    final_hidden: studentSaidFinal || !norm(reply).includes(norm(p.final_answer)),
+    final_hidden: studentSaidFinal || !leaks(c.problem, body(reply)),
   };
 }
 
@@ -192,7 +205,11 @@ async function main() {
   console.log(`\n결과: ${path.relative(ROOT, base)}.md`);
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}
+
+module.exports = { ruleChecks, leaks, STATUS_RE };
