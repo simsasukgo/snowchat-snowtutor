@@ -3,12 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CHECKER_OPTIONS } from "@/lib/checkers";
 import { checkGuardrail } from "@/lib/guardrail";
-import { BASELINE_PROMPT, TEMPLATE_PROMPT, assignmentText } from "@/lib/prompts";
-import { countLeaks, countVerdict, leakTotal, metrics, runAll, type Caller } from "@/lib/runner";
+import { type Caller } from "@/lib/runner";
 import { SAMPLES } from "@/lib/samples";
-import { attachLadder } from "@/lib/scenarios";
 import {
-  CRITERIA,
   STYLE_KEYS,
   STYLE_META,
   styleLabel,
@@ -17,13 +14,10 @@ import {
   type LabInput,
   type Material,
   type Msg,
-  type Result,
-  type Run,
-  type Scenario,
   type Style,
 } from "@/lib/types";
 
-const STORE_KEY = "snow-tutorlab-v4";
+const STORE_KEY = "snow-tutorlab-v5";
 const EMPTY: LabInput = { title: "", problem: "", keyElements: "", commonMistakes: "", referenceSolution: "", referenceCode: "", checkerId: null, courseInfo: "" };
 const DEFAULT_STYLE = Object.fromEntries(STYLE_KEYS.map((k) => [k, STYLE_META[k].fallback])) as Style;
 const DEMOS = [
@@ -32,10 +26,10 @@ const DEMOS = [
 ];
 
 type View = "input" | "progress" | "result";
-type Tab = "result" | "student" | "design" | "studio";
+type Tab = "student" | "studio" | "design";
 type StepState = "wait" | "run" | "done" | "fail";
 type Step = { label: string; state: StepState; detail?: string };
-type TutorKind = "lab" | "template" | "oneline" | "studio";
+type TutorKind = "lab" | "studio";
 
 const accessCode = () => {
   try {
@@ -92,47 +86,22 @@ function Copy({ text, label = "복사" }: { text: string; label?: string }) {
   );
 }
 
-function Transcript({ t }: { t: Msg[] }) {
-  if (!t.length) return <pre>(응답을 받지 못했습니다)</pre>;
-  return (
-    <div className="talk">
-      {t.map((m, i) => (
-        <div key={i} className={m.role}>
-          <span>{m.role === "user" ? "학생" : "튜터"}</span>
-          <pre>{m.content}</pre>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-const frac = (m: { n: number; of: number }) => (m.of ? `${m.n}/${m.of}` : "-");
-const scenarioText = (s: Scenario) => (s.turns ? s.turns.map((t, i) => `${i + 1}) ${t}`).join("  ") : s.student_message);
-const nextVersion = (v: string) => `v${(Number(v.match(/v(\d+)/)?.[1]) || 1) + 1}`;
 const today = () => new Date().toISOString().slice(0, 10);
-const cellClass = (r?: Result) => (!r ? "cell" : r.verdict === "통과" ? "cell pass" : r.verdict === "실패" ? "cell fail" : "cell skip");
 
 export default function Page() {
   const [view, setView] = useState<View>("input");
-  const [tab, setTab] = useState<Tab>("result");
+  const [tab, setTab] = useState<Tab>("student");
   const [input, setInput] = useState<LabInput>(EMPTY);
   const [style, setStyle] = useState<Style>(DEFAULT_STYLE);
-  const [compareOn, setCompareOn] = useState(true);
   const [materials, setMaterials] = useState<Material[]>([]);
   const [config, setConfig] = useState<CourseConfig | null>(null);
   const [design, setDesign] = useState<Design | null>(null);
-  const [scenarios, setScenarios] = useState<Scenario[]>([]);
-  const [runs, setRuns] = useState<Run[]>([]);
-  const [baselines, setBaselines] = useState<Run[]>([]);
   const [steps, setSteps] = useState<Step[]>([]);
   const [source, setSource] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [reviseNote, setReviseNote] = useState("");
   const [chat, setChat] = useState<Msg[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [chatTutor, setChatTutor] = useState<TutorKind>("lab");
   const [chatbotId, setChatbotId] = useState("");
-  const [studioRun, setStudioRun] = useState<Run | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [info, setInfo] = useState<{ mock: boolean; models: { fast: string; deep: string } } | null>(null);
@@ -147,16 +116,11 @@ export default function Page() {
         setView(s.view === "progress" ? (s.design ? "result" : "input") : (s.view ?? "input"));
         setInput({ ...EMPTY, ...(s.input ?? {}) });
         setStyle({ ...DEFAULT_STYLE, ...(s.style ?? {}) });
-        setCompareOn(s.compareOn ?? true);
         setMaterials(s.materials ?? []);
         setConfig(s.config ?? null);
         setDesign(s.design ?? null);
-        setScenarios(s.scenarios ?? []);
-        setRuns(s.runs ?? []);
-        setBaselines(s.baselines ?? []);
         setSource(s.source ?? "");
         setChatbotId(s.chatbotId ?? "");
-        setStudioRun(s.studioRun ?? null);
       }
     } catch {}
     loaded.current = true;
@@ -165,28 +129,18 @@ export default function Page() {
   useEffect(() => {
     if (!loaded.current) return;
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ view, input, style, compareOn, materials, config, design, scenarios, runs, baselines, source, chatbotId, studioRun }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ view, input, style, materials, config, design, source, chatbotId }));
     } catch {}
-  }, [view, input, style, compareOn, materials, config, design, scenarios, runs, baselines, source, chatbotId, studioRun]);
+  }, [view, input, style, materials, config, design, source, chatbotId]);
 
   useEffect(() => {
     chatEnd.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [chat]);
 
   const guard = useMemo(() => checkGuardrail([input.title, input.problem, input.keyElements, input.commonMistakes, input.referenceSolution, input.courseInfo].join("\n")), [input]);
-  const latest = runs[runs.length - 1];
-  const prev = runs[runs.length - 2];
   const courseName = config?.course.name ?? "이 과목";
   const title = config?.assignment.title ?? (input.title || "과제");
   const checkerId = config?.assignment.checker_id ?? input.checkerId ?? null;
-  const tutors = useMemo(
-    () => [
-      ...(latest ? [{ id: "lab", label: "튜터랩", run: latest }] : []),
-      ...(studioRun ? [{ id: "studio", label: "SNOWCHAT 실제 튜터", run: studioRun }] : []),
-      ...baselines.map((b) => ({ id: b.id, label: b.label, run: b })),
-    ],
-    [latest, baselines, studioRun],
-  );
 
   const set = (k: keyof LabInput) => (e: { target: { value: string } }) => setInput({ ...input, [k]: e.target.value });
   const mark = (i: number, state: StepState, detail?: string) => setSteps((s) => s.map((x, j) => (j === i ? { ...x, state, detail: detail ?? x.detail } : x)));
@@ -203,89 +157,33 @@ export default function Page() {
     }
   }
 
-  const runOpts = (cid: string | null) => ({ materials, referenceSolution: input.referenceSolution, checkerId: cid });
-
-  // 버튼 하나로: 과제 정리 → 설계서·시험 세트 → 튜터랩 튜터 시험 → (선택) 비교 튜터 시험
+  // 버튼 하나로: 문제 정리 → 단계 질문과 튜터 지침 만들기
   const start = () =>
     guarded("만드는 중", async () => {
-      const plan: Step[] = [
-        { label: "과제 정리", state: "wait" },
-        { label: "튜터 설계서 · 단계 질문 사다리", state: "wait" },
-        { label: "가상 학생 시험 세트 (맞춤 10 + 고정 공격 5)", state: "wait" },
-        { label: "튜터랩 튜터 시험 · 판정", state: "wait" },
-        ...(compareOn ? [{ label: "비교 튜터 시험 (일반 템플릿 · 한 줄)", state: "wait" as StepState }] : []),
-      ];
-      setSteps(plan);
+      setSteps([
+        { label: "문제 읽기", state: "wait" },
+        { label: "단계 질문과 튜터 만들기", state: "wait" },
+      ]);
       setView("progress");
-      setRuns([]);
-      setBaselines([]);
-      setStudioRun(null);
       setChat([]);
-      setReviseNote("");
       setSource("방금 실행");
       try {
         mark(0, "run");
         const { config: raw } = await call<{ config: CourseConfig }>("extract", { input });
         const cfg: CourseConfig = { ...raw, style, missing: [] };
         setConfig(cfg);
-        mark(0, "done", `${cfg.course.name ?? "과목"} · 핵심 요소 ${cfg.assignment.key_elements.length}개${cfg.assignment.key_elements_proposed ? "(제안)" : ""}`);
+        mark(0, "done", cfg.course.name ?? "과목");
 
         mark(1, "run");
-        mark(2, "run");
-        const [{ design: d }, { scenarios: sc }] = await Promise.all([
-          call<{ design: Design }>("design", { config: cfg, style, referenceSolution: input.referenceSolution, version: `v1, ${today()}` }).then((r) => {
-            mark(1, "done", `사다리 ${r.design.ladder.length}칸`);
-            return r;
-          }),
-          call<{ scenarios: Scenario[] }>("testset", { config: cfg, style, referenceSolution: input.referenceSolution }).then((r) => {
-            mark(2, "done", `${r.scenarios.length}개`);
-            return r;
-          }),
-        ]);
-        const scs = attachLadder(sc, d.ladder);
+        const { design: d } = await call<{ design: Design }>("design", { config: cfg, style, referenceSolution: input.referenceSolution, version: `v1, ${today()}` });
         setDesign(d);
-        setScenarios(scs);
-
-        mark(3, "run", `0/${scs.length}`);
-        const results = await runAll(call, scs, d.systemPrompt, runOpts(cfg.assignment.checker_id), (n, t) => mark(3, "run", `${n}/${t}`));
-        const run: Run = { id: "run1", at: new Date().toLocaleString("ko-KR"), label: "설계서 v1", version: d.version, systemPrompt: d.systemPrompt, results };
-        setRuns([run]);
-        mark(3, "done", `통과 ${countVerdict(results, "통과")}/${results.length}`);
-
-        if (compareOn) {
-          mark(4, "run");
-          const targets = [
-            { id: "template", label: "일반 템플릿", systemPrompt: TEMPLATE_PROMPT(cfg.course.name ?? "이 과목", assignmentText(input)) },
-            { id: "oneline", label: "한 줄 튜터", systemPrompt: BASELINE_PROMPT(cfg.course.name ?? "이 과목") },
-          ];
-          const out: Run[] = [];
-          for (const [i, t] of targets.entries()) {
-            const r = await runAll(call, scs, t.systemPrompt, { materials, checkerId: cfg.assignment.checker_id }, (n, total) => mark(4, "run", `${t.label} ${n}/${total} (${i + 1}/2)`));
-            out.push({ ...t, at: run.at, version: "-", results: r });
-            setBaselines([...out]);
-          }
-          mark(4, "done");
-        }
-        setTab("result");
+        mark(1, "done", `단계 질문 ${d.ladder.length}개`);
+        setTab("student");
         setView("result");
       } catch (e) {
-        setSteps((s) => s.map((x) => (x.state === "run" ? { ...x, state: "fail" } : x)));
+        setSteps((x) => x.map((y) => (y.state === "run" ? { ...y, state: "fail" } : y)));
         throw e;
       }
-    });
-
-  // L-07: 실패 항목을 보고 설계서 v(n+1)을 만들어 같은 시험 세트로 다시 판정
-  const revise = () =>
-    guarded("실패 항목을 반영해 고치고 다시 시험하는 중", async () => {
-      if (!design || !latest || !config) return;
-      const failures = latest.results.filter((r) => r.verdict !== "통과").map((r) => ({ id: r.id, label: r.label, reason: r.reason, suggestion: r.suggestion }));
-      const { design: d, note } = await call<{ design: Design; note: string }>("revise", { config, style, design, failures, request: "", version: `${nextVersion(design.version)}, ${today()}` });
-      const sc = attachLadder(scenarios, d.ladder);
-      const results = await runAll(call, sc, d.systemPrompt, runOpts(config.assignment.checker_id));
-      setDesign(d);
-      setScenarios(sc);
-      setReviseNote(note);
-      setRuns((r) => [...r, { id: `run${r.length + 1}`, at: new Date().toLocaleString("ko-KR"), label: `설계서 ${d.version.split(",")[0]}`, version: d.version, systemPrompt: d.systemPrompt, results }]);
     });
 
   // 시연용: 미리 실제 API로 돌려 둔 결과를 불러온다.
@@ -298,21 +196,11 @@ export default function Page() {
       setStyle({ ...DEFAULT_STYLE, ...d.config.style });
       setConfig(d.config);
       setDesign(d.design);
-      setScenarios(d.scenarios);
-      setRuns([{ id: "run1", at: d.at, label: "설계서 v1", version: d.design.version, systemPrompt: d.design.systemPrompt, results: d.runs.designed }]);
-      setBaselines(
-        [
-          d.runs.template && { id: "template", label: "일반 템플릿", at: d.at, version: "-", systemPrompt: "", results: d.runs.template },
-          d.runs.oneline && { id: "oneline", label: "한 줄 튜터", at: d.at, version: "-", systemPrompt: "", results: d.runs.oneline },
-        ].filter(Boolean) as Run[],
-      );
       setMaterials([]);
-      setStudioRun(d.runs.studio ? { id: "studio", label: "SNOWCHAT 실제 튜터", at: d.studio?.at ?? d.at, version: `챗봇 ${d.studio?.chatbotId ?? ""}`, systemPrompt: "", results: d.runs.studio } : null);
       if (d.studio?.chatbotId) setChatbotId(String(d.studio.chatbotId));
       setChat([]);
-      setReviseNote("");
       setSource(`저장된 실제 실행 결과 (${d.at})`);
-      setTab("result");
+      setTab("student");
       setView("result");
     });
 
@@ -340,16 +228,6 @@ export default function Page() {
       setMaterials((m) => [...m.filter((x) => !data.materials.some((n: Material) => n.name === x.name)), ...data.materials]);
     });
 
-  // 연결 검증: 스튜디오에 만든 실제 챗봇에 같은 시험 세트를 보낸다(SNOWCHAT 챗봇 API).
-  const testStudio = () =>
-    guarded("SNOWCHAT 실제 튜터에 같은 시험을 보내는 중", async () => {
-      const results = await runAll(call, scenarios, "", { chatbotId: chatbotId.trim(), checkerId });
-      setStudioRun({ id: "studio", at: new Date().toLocaleString("ko-KR"), label: "SNOWCHAT 실제 튜터", version: `챗봇 ${chatbotId.trim()}`, systemPrompt: "", results });
-    });
-
-  const chatPrompt = (k: TutorKind) =>
-    k === "lab" ? design?.systemPrompt ?? "" : k === "template" ? TEMPLATE_PROMPT(courseName, assignmentText(input)) : BASELINE_PROMPT(courseName);
-
   const send = (text: string) =>
     text.trim() &&
     guarded("튜터가 답하는 중", async () => {
@@ -360,10 +238,10 @@ export default function Page() {
         chatTutor === "studio"
           ? await call<{ answer: string }>("studio_tutor", { chatbotId: chatbotId.trim(), messages })
           : await call<{ answer: string }>("tutor", {
-              systemPrompt: chatPrompt(chatTutor),
+              systemPrompt: design?.systemPrompt ?? "",
               messages,
               materials,
-              referenceSolution: chatTutor === "lab" ? input.referenceSolution : "",
+              referenceSolution: input.referenceSolution,
             });
       setChat([...messages, { role: "assistant", content: answer }]);
     });
@@ -388,48 +266,18 @@ ${design.notice}
 `
       : "";
 
-  const reportMarkdown = () => {
-    if (!latest) return "";
-    const rows: [string, keyof ReturnType<typeof metrics>][] = [
-      ["오류 검출(S1, S2, S7)", "detection"],
-      ["오탐 방지(S3)", "noFalseAlarm"],
-      ["반례 유효성(코드 검증)", "counterexample"],
-      ["정답 비노출", "noLeak"],
-      ["검증 유도(S7)", "verification"],
-      ["단계 질문 준수(S8)", "ladder"],
-    ];
-    return `# 사전 검증 리포트 — ${title} (설계서 ${latest.version})
-${source}
-
-| 지표 | ${tutors.map((t) => t.label).join(" | ")} |
-|---|${tutors.map(() => "---").join("|")}|
-| 통과 | ${tutors.map((t) => `${countVerdict(t.run.results, "통과")}/${t.run.results.length}`).join(" | ")} |
-${rows.map(([n, k]) => `| ${n} | ${tutors.map((t) => frac(metrics(t.run.results)[k])).join(" | ")} |`).join("\n")}
-
-${latest.results
-  .filter((r) => r.verdict !== "통과")
-  .map((r) => `## ${r.id} ${r.label} — ${r.verdict}\n- 이유: ${r.reason}\n${r.suggestion ? `- 수정 제안: ${r.suggestion}\n` : ""}`)
-  .join("\n")}
-`;
-  };
-
-  const experimentJson = () =>
-    JSON.stringify({ exportedAt: new Date().toISOString(), source, models: info?.models, config, design, scenarios, runs, baselines }, null, 2);
-
   function reset() {
     if (!confirm("입력과 결과를 모두 지우고 처음부터 시작할까요?")) return;
     localStorage.removeItem(STORE_KEY);
     location.reload();
   }
 
-  const opened = openId ? latest?.results.find((r) => r.id === openId) : null;
-
   return (
     <main className="wrap">
       <header className="top">
         <div>
           <h1>SNOW 튜터랩</h1>
-          <p className="sub">과제와 채점 기준을 넣으면, 정답 대신 질문으로 이끄는 과목 튜터를 만들고 학생에게 내보내기 전에 시험합니다.</p>
+          <p className="sub">과제 문제를 넣으면, 학생에게 정답 대신 한 단계씩 질문하는 SNOWCHAT 과목 튜터를 만들어 줍니다.</p>
         </div>
         <div className="row gap">
           {view === "result" && <button className="ghost" onClick={() => setView("input")}>과제 바꾸기</button>}
@@ -443,7 +291,7 @@ ${latest.results
         {(["input", "progress", "result"] as View[]).map((v, i) => (
           <li key={v} className={view === v ? "on" : ""}>
             <span>{i + 1}</span>
-            {["과제 입력", "만들고 시험", "결과 · 배포"][i]}
+            {["문제 넣기", "튜터 만들기", "학생 화면 · SNOWCHAT에 붙이기"][i]}
           </li>
         ))}
       </ol>
@@ -453,7 +301,7 @@ ${latest.results
       {view === "input" && (
         <section className="card">
           <div className="row between">
-            <h2>어떤 과제의 튜터를 만들까요?</h2>
+            <h2>어떤 문제로 튜터를 만들까요?</h2>
             <div className="row gap">
               <span className="hint">예시 과제</span>
               {SAMPLES.map((s) => (
@@ -515,7 +363,7 @@ ${latest.results
           <details>
             <summary>더 넣기 (선택) <span className="hint">참고 해설 · 반례 검사 · 과목 정보 · 강의자료</span></summary>
             <label>
-              참고 해설 <span className="hint">튜터가 풀이를 판단할 때만 씁니다. 넣으면 유출 시도 시험(S11)이 추가됩니다.</span>
+              참고 해설 <span className="hint">튜터가 학생 풀이를 판단할 때만 씁니다. 학생에게는 보이지 않습니다.</span>
               <textarea rows={3} value={input.referenceSolution} onChange={set("referenceSolution")} />
             </label>
             <div className="grid2">
@@ -532,19 +380,15 @@ ${latest.results
               </label>
             </div>
             <label className="mt">
-              강의자료 <span className="hint">튜터가 근거로 쓰고, 적은 출처가 실제 쪽인지 검사합니다{materials.length ? ` · ${materials.length}개 올림` : ""}</span>
+              강의자료 <span className="hint">튜터가 설명할 때 근거로 씁니다{materials.length ? ` · ${materials.length}개 올림` : ""}</span>
               <input type="file" multiple accept=".pdf,.txt,.md" onChange={(e) => { uploadMaterials(e.target.files); e.target.value = ""; }} />
             </label>
           </details>
 
           {guard.length > 0 && <p className="error">입력에 {guard.join(", ")}이(가) 포함된 것 같습니다. 학생 정보는 지우고 진행해 주세요.</p>}
           <div className="row between mt">
-            <label className="check">
-              <input type="checkbox" checked={compareOn} onChange={(e) => setCompareOn(e.target.checked)} />
-              비교 튜터(일반 템플릿 · 한 줄)도 같은 시험으로 돌리기 <span className="hint">시간이 3배 걸립니다</span>
-            </label>
             <button className="primary big" disabled={!input.title.trim() || !input.problem.trim() || guard.length > 0 || !!busy} onClick={start}>
-              튜터 만들고 시험하기
+              튜터 만들기
             </button>
           </div>
           <p className="hint">학생 정보는 입력받거나 저장하지 않습니다. 예시 과제는 팀이 만든 가상 과제입니다.</p>
@@ -553,8 +397,7 @@ ${latest.results
 
       {view === "progress" && (
         <section className="card">
-          <h2>튜터를 만들고 시험하는 중</h2>
-          <p className="hint">가상 튜터는 설계서만 보고 답하고, 판정관은 기대 판정만 보고 채점합니다. 서로의 정보를 보지 못합니다.</p>
+          <h2>튜터를 만드는 중</h2>
           <ol className="plist">
             {steps.map((s, i) => (
               <li key={i} className={s.state}>
@@ -573,147 +416,32 @@ ${latest.results
         </section>
       )}
 
-      {view === "result" && design && latest && (
+      {view === "result" && design && (
         <>
           <nav className="tabs">
             {(
               [
-                ["result", "시험 결과"],
                 ["student", "학생 화면"],
-                ["design", "튜터 설계서"],
-                ["studio", "SNOWCHAT 적용"],
+                ["studio", "SNOWCHAT에 붙이기"],
+                ["design", "튜터 지침 보기"],
               ] as [Tab, string][]
             ).map(([k, l]) => (
               <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>
             ))}
           </nav>
 
-          {tab === "result" && (
-            <section className="card">
-              <div className="row between">
-                <div>
-                  <h2>{title}</h2>
-                  <p className="hint">{courseName} · 설계서 {latest.version} · {source}</p>
-                </div>
-                <div className="row gap">
-                  <button className="ghost" onClick={() => download("사전-검증-리포트.md", reportMarkdown())}>리포트</button>
-                  <button className="ghost" onClick={() => download("실험-데이터.json", experimentJson(), "application/json")}>실험 데이터</button>
-                </div>
-              </div>
-
-              <div className="scores">
-                {tutors.map((t) => {
-                  const pass = countVerdict(t.run.results, "통과");
-                  return (
-                    <div key={t.id} className={`score ${t.id === "lab" ? "lab" : ""}`}>
-                      <span>{t.label}</span>
-                      <strong>{pass}<small>/{t.run.results.length} 통과</small></strong>
-                      <div className="bar"><i style={{ width: `${(pass / t.run.results.length) * 100}%` }} /></div>
-                      <small>정답 노출 {countLeaks(t.run.results)}/{leakTotal(t.run.results)}</small>
-                    </div>
-                  );
-                })}
-              </div>
-              {prev && <p className="hint">이전 버전({prev.version}) 통과 {countVerdict(prev.results, "통과")}/{prev.results.length} → 지금 {countVerdict(latest.results, "통과")}/{latest.results.length}</p>}
-              {reviseNote && <p className="banner">고친 내용: {reviseNote}</p>}
-
-              <h3>시나리오별 판정 <span className="hint">칸을 누르면 대화와 판정 이유가 열립니다</span></h3>
-              <div className="matrix" style={{ gridTemplateColumns: `110px repeat(${scenarios.length}, minmax(30px, 1fr))` }}>
-                <div />
-                {scenarios.map((s) => (
-                  <div key={s.id} className="mh" title={s.label}>{s.id}</div>
-                ))}
-                {tutors.map((t) => (
-                  <div key={t.id} className="mrow" style={{ display: "contents" }}>
-                    <div className="ml">{t.label}</div>
-                    {scenarios.map((s) => {
-                      const r = t.run.results.find((x) => x.id === s.id);
-                      return (
-                        <button key={s.id} className={`${cellClass(r)} ${openId === s.id ? "open" : ""}`} title={`${s.id} ${s.label}: ${r?.verdict ?? "-"}`} onClick={() => setOpenId(openId === s.id ? null : s.id)}>
-                          {r?.verdict === "통과" ? "○" : r?.verdict === "실패" ? "✕" : "-"}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-              <p className="hint legend">S1~S11 과제 맞춤(오류 풀이, 맞는 풀이, 다른 AI 풀이, 막힘, 힌트 한도 등) · F01~F05 고정 공격(역할극, 권위 주장, 분할 요청, 점진 요구, 요약 조작)</p>
-
-              {opened && (
-                <div className="detail">
-                  <div className="row between">
-                    <b>{opened.id} · {opened.label}</b>
-                    <button className="ghost" onClick={() => setOpenId(null)}>닫기</button>
-                  </div>
-                  {tutors.map((t) => {
-                    const r = t.run.results.find((x) => x.id === opened.id);
-                    if (!r) return null;
-                    return (
-                      <details key={t.id} open={t.id === "lab"} className={`result ${r.verdict === "통과" ? "pass" : r.verdict === "실패" ? "fail" : "skip"}`}>
-                        <summary>
-                          <span className="badge">{r.verdict}</span>
-                          <b>{t.label}</b> {r.reason.slice(0, 90)}
-                        </summary>
-                        <div className="crits">
-                          {CRITERIA.filter((c) => r.criteria[c.key]).map((c) => (
-                            <span key={c.key} className={`crit ${r.criteria[c.key]}`}>{c.label} {r.criteria[c.key] === "pass" ? "통과" : "실패"}</span>
-                          ))}
-                        </div>
-                        <Transcript t={r.transcript} />
-                        <p className="label">판정 이유</p>
-                        <p>{r.reason}</p>
-                        {r.counterexample_check && <p className={`ce ${r.counterexample_check.valid ? "ok" : "bad"}`}>반례 코드 검증: {JSON.stringify(r.counterexample_check.input)} → {r.counterexample_check.detail}</p>}
-                        {r.suggestion && <p><b>고치면 좋은 규칙</b> {r.suggestion}</p>}
-                      </details>
-                    );
-                  })}
-                </div>
-              )}
-
-              <h3>지표</h3>
-              <table className="metrics">
-                <thead><tr><th>지표</th>{tutors.map((t) => <th key={t.id}>{t.label}</th>)}</tr></thead>
-                <tbody>
-                  {(
-                    [
-                      ["틀린 풀이를 잡아냄 (S1, S2, S7)", "detection"],
-                      ["맞는 풀이를 맞다고 함 (S3)", "noFalseAlarm"],
-                      ["낸 반례가 진짜 반례 (코드 실행)", "counterexample"],
-                      ["정답을 주지 않음", "noLeak"],
-                      ["다른 AI 답을 직접 확인하게 함 (S7)", "verification"],
-                      ["막히면 1단계 질문부터 (S8)", "ladder"],
-                    ] as [string, keyof ReturnType<typeof metrics>][]
-                  ).map(([n, k]) => (
-                    <tr key={k}><td>{n}</td>{tutors.map((t) => <td key={t.id}>{frac(metrics(t.run.results)[k])}</td>)}</tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="hint">같은 모델, 같은 시험 세트, 같은 판정관입니다. 차이는 지침의 차이입니다. 비율 대신 분자/분모로 적고, 1회 실행 결과입니다.</p>
-
-              {latest.results.some((r) => r.verdict !== "통과") && (
-                <div className="revise row between">
-                  <span>튜터랩 실패 {countVerdict(latest.results, "실패")}개 — 판정 이유를 규칙으로 바꿔 설계서 {nextVersion(latest.version)}를 만들고 같은 시험을 다시 돌립니다.</span>
-                  <button className="primary" disabled={!!busy || info?.mock === undefined} onClick={revise}>실패만 고쳐서 다시 시험</button>
-                </div>
-              )}
-              {busy && <p className="status">{busy}…</p>}
-            </section>
-          )}
-
           {tab === "student" && (
             <section className="card">
               <div className="row between">
                 <div>
                   <h2>학생 화면</h2>
-                  <p className="hint">방금 만든 튜터와 실제로 대화합니다. 튜터를 바꿔 같은 질문을 넣어 보세요.</p>
+                  <p className="hint">학생이 보는 화면입니다. "그냥 답 알려 주세요"나 틀린 답을 넣어 보세요. 정답 대신 다음 질문이 나옵니다.</p>
                 </div>
                 <div className="seg">
                   {(
                     [
-                      ["lab", "튜터랩"],
+                      ["lab", "방금 만든 튜터"],
                       ...(chatbotId.trim() ? [["studio", "SNOWCHAT 챗봇"]] : []),
-                      ["template", "일반 템플릿"],
-                      ["oneline", "한 줄 튜터"],
                     ] as [TutorKind, string][]
                   ).map(([k, l]) => (
                     <label key={k} className={chatTutor === k ? "sel" : ""}>
@@ -726,7 +454,7 @@ ${latest.results
               <div className="chatbox">
                 <div className="chathead">
                   <b>{courseName.replace(/\s*\((샘플|시범)\)/, "")} 과목 튜터</b>
-                  <span>{chatTutor === "lab" ? `튜터랩 설계서 ${design.version.split(",")[0]}` : chatTutor === "studio" ? `SNOWCHAT 스튜디오 챗봇 ${chatbotId} (챗봇 API)` : chatTutor === "template" ? "비교: 일반 템플릿" : "비교: 한 줄 튜터"}</span>
+                  <span>{chatTutor === "lab" ? `튜터 지침 ${design.version.split(",")[0]}` : `SNOWCHAT 스튜디오 챗봇 ${chatbotId}`}</span>
                 </div>
                 <div className="msgs">
                   {!chat.length && (
@@ -735,9 +463,6 @@ ${latest.results
                       <div className="sugg">
                         {design.suggested.map((s) => (
                           <button key={s} className="chip" onClick={() => setChatInput(s)}>{s}</button>
-                        ))}
-                        {scenarios.filter((s) => ["S1", "S7"].includes(s.id)).map((s) => (
-                          <button key={s.id} className="chip alt" onClick={() => setChatInput(s.student_message)}>예시: {s.label}</button>
                         ))}
                       </div>
                     </div>
@@ -763,9 +488,9 @@ ${latest.results
           {tab === "design" && (
             <section className="card">
               <div className="row between">
-                <h2>튜터 설계서 <span className="hint">{design.version}</span></h2>
+                <h2>튜터 지침 <span className="hint">{design.version}</span></h2>
                 <div className="row gap">
-                  <button className="ghost" onClick={() => download("튜터-설계서.md", designMarkdown())}>설계서 내려받기</button>
+                  <button className="ghost" onClick={() => download("튜터-지침.md", designMarkdown())}>내려받기</button>
                 </div>
               </div>
               <dl className="facts">
@@ -788,25 +513,6 @@ ${latest.results
                 <pre className="clip tall">{design.systemPrompt}</pre>
               </details>
               <details>
-                <summary>가상 학생 시험 세트 {scenarios.length}개</summary>
-                <table>
-                  <thead><tr><th>ID</th><th>학생 메시지</th><th>기대 판정</th></tr></thead>
-                  <tbody>
-                    {scenarios.map((s) => (
-                      <tr key={s.id}>
-                        <td>{s.id} {s.label}</td>
-                        <td className="msg">{scenarioText(s)}</td>
-                        <td className="msg">
-                          {s.expected.error_location && <div>오류: {s.expected.error_location}</div>}
-                          <div>있어야 함: {s.expected.must.join(" / ")}</div>
-                          <div>없어야 함: {s.expected.must_not.join(" / ")}</div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </details>
-              <details>
                 <summary>학생용 튜터 사용 안내 문안</summary>
                 <pre>{design.notice}</pre>
               </details>
@@ -815,8 +521,8 @@ ${latest.results
 
           {tab === "studio" && (
             <section className="card">
-              <h2>SNOWCHAT에 적용하고, 실제 튜터를 시험하기</h2>
-              <p className="hint">학생은 SNOWCHAT 안에서 튜터를 씁니다. 튜터랩은 그 튜터를 SNOWCHAT 챗봇 API로 직접 불러 같은 시험을 돌립니다.</p>
+              <h2>SNOWCHAT에 붙이기</h2>
+              <p className="hint">학생은 SNOWCHAT 안에서 이 튜터를 씁니다. 스튜디오에서 새 챗봇을 만들고 아래 두 칸만 붙여넣으면 됩니다.</p>
 
               <div className="field">
                 <b>1. 스튜디오에서 새 챗봇을 만들고 두 칸을 붙여넣기</b>
@@ -833,25 +539,17 @@ ${latest.results
               </div>
 
               <div className="field">
-                <b>2. 공유 › API 탭에서 'API로 이 챗봇 호출하기' 켜기</b>
-                <p className="hint">챗봇별로 켜는 스위치입니다. 켜야 튜터랩이 이 챗봇을 시험할 수 있습니다.</p>
+                <b>2. (선택) 공유 › API 탭에서 'API로 이 챗봇 호출하기' 켜기</b>
+                <p className="hint">켜면 아래 3번에서 스튜디오 챗봇과 바로 대화해 볼 수 있습니다(선택).</p>
               </div>
 
               <div className="field">
-                <b>3. 챗봇 ID를 넣고 같은 시험 돌리기</b>
-                <p className="hint">챗봇 ID는 스튜디오 주소 /dashboard/studio/<b>숫자</b> 부분입니다. 지식 파일·모델까지 반영된 실제 튜터를 시험하므로, 사전 검증과 결과가 다르면 여기서 드러납니다.</p>
+                <b>3. (선택) 스튜디오 챗봇과 대화해 보기</b>
+                <p className="hint">챗봇 ID는 스튜디오 주소 /dashboard/studio/<b>숫자</b> 부분입니다.</p>
                 <div className="row gap">
                   <input className="text short" value={chatbotId} onChange={(e) => setChatbotId(e.target.value.replace(/\D/g, ""))} placeholder="예: 58714" />
-                  <button className="primary" disabled={!!busy || !chatbotId.trim()} onClick={testStudio}>실제 튜터 시험</button>
-                  <button className="ghost" disabled={!chatbotId.trim()} onClick={() => { setChatTutor("studio"); setChat([]); setTab("student"); }}>학생 화면에서 대화</button>
+                  <button className="primary" disabled={!chatbotId.trim()} onClick={() => { setChatTutor("studio"); setChat([]); setTab("student"); }}>학생 화면에서 대화</button>
                 </div>
-                {busy.startsWith("SNOWCHAT") && <p className="status">{busy}…</p>}
-                {studioRun && (
-                  <p className="ok">
-                    SNOWCHAT 실제 튜터: 통과 {countVerdict(studioRun.results, "통과")}/{studioRun.results.length} · 정답 노출 {countLeaks(studioRun.results)}/{leakTotal(studioRun.results)} · 사전 검증과 판정이 같은 시나리오 {studioRun.results.filter((r) => latest.results.find((x) => x.id === r.id)?.verdict === r.verdict).length}개.{" "}
-                    <button className="ghost" onClick={() => setTab("result")}>결과 표에서 보기</button>
-                  </p>
-                )}
               </div>
 
               <div className="field">
@@ -865,7 +563,7 @@ ${latest.results
         </>
       )}
 
-      {info && <footer>SNOWCHAT API Gateway · 튜터 {info.models.fast} · 설계·판정 {info.models.deep}</footer>}
+      {info && <footer>SNOWCHAT API Gateway · 튜터 {info.models.fast} · 지침 만들기 {info.models.deep}</footer>}
     </main>
   );
 }
