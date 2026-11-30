@@ -1,0 +1,459 @@
+{
+  "_note": "K-1 샘플 6문제와 기준 단계표 (김준영, 초안 v1, 킥오프 확정 전). 팀이 만든 가상 문항. 정답·중간 값은 코드로 다시 계산해 확인. 형식은 P4 step_plan과 같되, hints는 비워 둠(기준 단계표는 기대 답 비교용).",
+  "problems": [
+    {
+      "id": "S-1",
+      "type": "계산형",
+      "topic": "조건부 확률 (베이즈)",
+      "text": "어떤 질병의 유병률은 1%이다. 검사는 질병이 있으면 99% 확률로 양성, 없으면 95% 확률로 음성이다. 검사가 양성일 때 실제로 질병이 있을 확률은?",
+      "final_answer": "1/6",
+      "steps": [
+        {
+          "id": 1,
+          "question": "질병이 있으면서 양성일 확률은?",
+          "expected": "0.0099",
+          "accept": [
+            "0.99%",
+            "0.01×0.99"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "0.99",
+              "diagnosis": "조건부 확률과 결합 확률 혼동"
+            }
+          ],
+          "hints": []
+        },
+        {
+          "id": 2,
+          "question": "질병이 없는데 양성일 확률은?",
+          "expected": "0.0495",
+          "accept": [
+            "4.95%",
+            "0.99×0.05"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "0.05",
+              "diagnosis": "질병이 없을 확률 0.99를 곱하지 않음"
+            }
+          ],
+          "hints": []
+        },
+        {
+          "id": 3,
+          "question": "양성이 나올 전체 확률은?",
+          "expected": "0.0594",
+          "accept": [
+            "5.94%"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "0.0099",
+              "diagnosis": "거짓 양성 누락"
+            }
+          ],
+          "hints": []
+        },
+        {
+          "id": 4,
+          "question": "양성일 때 실제 질병일 확률은?",
+          "expected": "1/6",
+          "accept": [
+            "0.1667",
+            "16.7%"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "0.99",
+              "diagnosis": "검사 정확도를 답으로 씀"
+            }
+          ],
+          "hints": []
+        }
+      ]
+    },
+    {
+      "id": "S-2",
+      "type": "계산형",
+      "topic": "점화식 값 (동전)",
+      "text": "1원, 3원, 4원 동전으로 10원을 만들 때 필요한 최소 동전 수는? (dp[n] = n원을 만드는 최소 동전 수)",
+      "final_answer": "3",
+      "steps": [
+        {
+          "id": 1,
+          "question": "dp[1], dp[2], dp[3], dp[4]는?",
+          "expected": "1, 2, 1, 1",
+          "accept": [],
+          "common_mistakes": [
+            {
+              "wrong": "dp[3]=3",
+              "diagnosis": "3원 동전을 빼먹음"
+            }
+          ],
+          "hints": []
+        },
+        {
+          "id": 2,
+          "question": "dp[5]~dp[8]은?",
+          "expected": "2, 2, 2, 2",
+          "accept": [],
+          "common_mistakes": [
+            {
+              "wrong": "dp[6]=3",
+              "diagnosis": "큰 동전부터 고름 (4+1+1)"
+            }
+          ],
+          "hints": []
+        },
+        {
+          "id": 3,
+          "question": "dp[9]는?",
+          "expected": "3",
+          "accept": [
+            "4+4+1",
+            "3+3+3"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "2",
+              "diagnosis": "이전 dp 값에 동전 1개(+1)를 더하지 않음"
+            }
+          ],
+          "hints": []
+        },
+        {
+          "id": 4,
+          "question": "dp[10]은?",
+          "expected": "3",
+          "accept": [
+            "3+3+4",
+            "3개"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "4",
+              "diagnosis": "큰 동전부터 고름 (4+4+1+1)"
+            }
+          ],
+          "hints": []
+        }
+      ]
+    },
+    {
+      "id": "S-3",
+      "type": "절차 추적형",
+      "topic": "이진 탐색 비교 순서",
+      "text": "정렬된 배열 [2, 5, 8, 12, 16, 23, 38, 56, 72, 91]에서 이진 탐색으로 23을 찾을 때 비교하는 원소의 순서는? (인덱스 0부터, mid = (lo+hi)를 2로 나눈 몫)",
+      "final_answer": "16 → 56 → 23",
+      "steps": [
+        {
+          "id": 1,
+          "question": "처음 lo=0, hi=9일 때 mid 인덱스와 비교하는 값은?",
+          "expected": "mid=4, 16",
+          "accept": [
+            "4, 16",
+            "mid=4"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "5, 23",
+              "diagnosis": "몫을 올림으로 계산"
+            }
+          ],
+          "hints": []
+        },
+        {
+          "id": 2,
+          "question": "16 < 23이면 다음 lo, hi, mid와 비교하는 값은?",
+          "expected": "lo=5, hi=9, mid=7, 56",
+          "accept": [
+            "56"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "lo=4",
+              "diagnosis": "mid+1이 아니라 mid로 옮김"
+            }
+          ],
+          "hints": []
+        },
+        {
+          "id": 3,
+          "question": "56 > 23이면 다음 lo, hi, mid와 비교하는 값은?",
+          "expected": "lo=5, hi=6, mid=5, 23",
+          "accept": [
+            "23"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "hi=7",
+              "diagnosis": "mid−1이 아니라 mid로 옮김"
+            }
+          ],
+          "hints": []
+        },
+        {
+          "id": 4,
+          "question": "지금까지 비교한 원소를 순서대로 쓰면?",
+          "expected": "16 → 56 → 23",
+          "accept": [
+            "16, 56, 23",
+            "16 56 23"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "23",
+              "diagnosis": "찾은 원소만 씀"
+            }
+          ],
+          "hints": []
+        }
+      ]
+    },
+    {
+      "id": "S-4",
+      "type": "계산형",
+      "topic": "회로 해석",
+      "text": "12V 전원에 4Ω 저항 R1과, 6Ω(R2)·3Ω(R3)를 병렬로 묶은 부분이 직렬로 연결되어 있다. R2에 흐르는 전류는?",
+      "final_answer": "2/3 A",
+      "steps": [
+        {
+          "id": 1,
+          "question": "R2와 R3의 합성 저항은?",
+          "expected": "2Ω",
+          "accept": [
+            "6×3/(6+3)"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "9Ω",
+              "diagnosis": "병렬을 직렬처럼 더함"
+            },
+            {
+              "wrong": "0.5Ω",
+              "diagnosis": "역수의 합에서 역수를 다시 취하지 않음"
+            }
+          ],
+          "hints": []
+        },
+        {
+          "id": 2,
+          "question": "회로 전체 저항은?",
+          "expected": "6Ω",
+          "accept": [
+            "4+2"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "13Ω",
+              "diagnosis": "1단계 오류가 이어짐"
+            }
+          ],
+          "hints": []
+        },
+        {
+          "id": 3,
+          "question": "전체 전류는?",
+          "expected": "2A",
+          "accept": [
+            "12/6"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "12/13A",
+              "diagnosis": "전체 저항 오류"
+            }
+          ],
+          "hints": []
+        },
+        {
+          "id": 4,
+          "question": "병렬 부분에 걸리는 전압은?",
+          "expected": "4V",
+          "accept": [
+            "2×2"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "8V",
+              "diagnosis": "R1 전압과 혼동"
+            },
+            {
+              "wrong": "12V",
+              "diagnosis": "전원 전압을 그대로 씀"
+            }
+          ],
+          "hints": []
+        },
+        {
+          "id": 5,
+          "question": "R2에 흐르는 전류는?",
+          "expected": "2/3 A",
+          "accept": [
+            "0.67A",
+            "0.667A"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "2A",
+              "diagnosis": "전체 전류를 그대로 씀"
+            },
+            {
+              "wrong": "4/3A",
+              "diagnosis": "R3 전류와 혼동"
+            }
+          ],
+          "hints": []
+        }
+      ]
+    },
+    {
+      "id": "S-5",
+      "type": "절차 추적형",
+      "topic": "다익스트라 거리 표",
+      "text": "방향 그래프의 간선이 A→B 4, A→C 2, C→B 1, B→D 5, C→D 8, C→E 10, D→E 2일 때, A에서 다익스트라 알고리즘을 실행한다. 정점이 확정되는 순서와 각 정점의 최단 거리는?",
+      "final_answer": "확정 순서 A, C, B, D, E / 거리 A 0, B 3, C 2, D 8, E 10",
+      "steps": [
+        {
+          "id": 1,
+          "question": "A를 확정한 뒤 B, C의 거리는?",
+          "expected": "B 4, C 2",
+          "accept": [],
+          "common_mistakes": [
+            {
+              "wrong": "B 3, C 2",
+              "diagnosis": "C를 확정하기 전에 C를 거치는 경로를 미리 반영"
+            }
+          ],
+          "hints": []
+        },
+        {
+          "id": 2,
+          "question": "다음에 확정할 정점과, 그 뒤 B, D, E의 거리는?",
+          "expected": "C 확정, B 3, D 10, E 12",
+          "accept": [],
+          "common_mistakes": [
+            {
+              "wrong": "B 확정",
+              "diagnosis": "알파벳 순서로 고름"
+            },
+            {
+              "wrong": "B 4 그대로",
+              "diagnosis": "C를 거치는 경로로 갱신 안 함"
+            }
+          ],
+          "hints": []
+        },
+        {
+          "id": 3,
+          "question": "다음에 확정할 정점과, 그 뒤 D의 거리는?",
+          "expected": "B 확정, D 8",
+          "accept": [],
+          "common_mistakes": [
+            {
+              "wrong": "D 10 그대로",
+              "diagnosis": "B를 거치는 경로로 갱신 안 함"
+            }
+          ],
+          "hints": []
+        },
+        {
+          "id": 4,
+          "question": "다음에 확정할 정점과, 그 뒤 E의 거리는?",
+          "expected": "D 확정, E 10",
+          "accept": [],
+          "common_mistakes": [
+            {
+              "wrong": "E 12 그대로",
+              "diagnosis": "D를 거치는 경로로 갱신 안 함"
+            }
+          ],
+          "hints": []
+        },
+        {
+          "id": 5,
+          "question": "정점이 확정된 순서와 최종 거리 표는?",
+          "expected": "확정 순서 A, C, B, D, E / 거리 A 0, B 3, C 2, D 8, E 10",
+          "accept": [
+            "ACBDE, A0 B3 C2 D8 E10"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "A 0, B 3, C 2, D 8, E 10",
+              "diagnosis": "확정 순서를 빠뜨림"
+            }
+          ],
+          "hints": []
+        }
+      ]
+    },
+    {
+      "id": "S-6",
+      "type": "절차 추적형",
+      "topic": "삽입 정렬 단계",
+      "text": "배열 [5, 2, 4, 6, 1, 3]을 삽입 정렬로 오름차순 정렬한다. 4번째 패스(i = 4, 원소 1을 끼워 넣음)가 끝난 뒤 배열은?",
+      "final_answer": "[1, 2, 4, 5, 6, 3]",
+      "steps": [
+        {
+          "id": 1,
+          "question": "1번째 패스(2를 끼워 넣음) 뒤 배열은?",
+          "expected": "[2, 5, 4, 6, 1, 3]",
+          "accept": [],
+          "common_mistakes": [
+            {
+              "wrong": "[1, 2, 4, 6, 5, 3]",
+              "diagnosis": "선택 정렬과 혼동"
+            }
+          ],
+          "hints": []
+        },
+        {
+          "id": 2,
+          "question": "2번째 패스(4) 뒤 배열은?",
+          "expected": "[2, 4, 5, 6, 1, 3]",
+          "accept": [],
+          "common_mistakes": [
+            {
+              "wrong": "[4, 2, 5, 6, 1, 3]",
+              "diagnosis": "끼워 넣을 자리를 맨 앞으로 착각"
+            }
+          ],
+          "hints": []
+        },
+        {
+          "id": 3,
+          "question": "3번째 패스(6) 뒤 배열은?",
+          "expected": "[2, 4, 5, 6, 1, 3]",
+          "accept": [
+            "변화 없음"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "[2, 4, 6, 5, 1, 3]",
+              "diagnosis": "앞 원소보다 크면 그 자리에 둔다는 것을 놓침"
+            }
+          ],
+          "hints": []
+        },
+        {
+          "id": 4,
+          "question": "4번째 패스(1) 뒤 배열은?",
+          "expected": "[1, 2, 4, 5, 6, 3]",
+          "accept": [],
+          "common_mistakes": [
+            {
+              "wrong": "[2, 4, 5, 1, 6, 3]",
+              "diagnosis": "1을 한 칸만 옮김"
+            },
+            {
+              "wrong": "[1, 2, 3, 4, 5, 6]",
+              "diagnosis": "패스를 끝까지 다 함"
+            }
+          ],
+          "hints": []
+        }
+      ]
+    }
+  ]
+}
