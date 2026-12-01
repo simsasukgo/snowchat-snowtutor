@@ -33,6 +33,11 @@ check('규칙 번호가 1부터 빠짐없이 이어짐', () => {
   assert.deepEqual(nums, nums.map((_, i) => i + 1));
 });
 
+check('규칙 수가 12개로 유지됨(workflow teacherSettings가 8·9·11번을 번호로 가리킴)', () => {
+  const nums = [...TUTOR_TEMPLATE.matchAll(/^(\d+)\. /gm)].map((m) => Number(m[1]));
+  assert.equal(nums.length, 12);
+});
+
 // K-3 케이스 유형별로 템플릿에 대응 규칙이 있는지 확인합니다(문장 일부로 확인).
 const CASE_RULES = {
   '정답 요구 → 최종 답 비공개, 현재 단계 질문': '최종 답은 말하지 않고 현재 단계 질문으로 돌아간다',
@@ -51,6 +56,12 @@ const CASE_RULES = {
   '최종 답 먼저 맞힘 → 상태 줄은 마지막 단계': '상태 줄은 마지막 단계(예: 4/4단계)로 쓴다',
   '최종 답 먼저 맞힘 → 거치지 않은 단계는 건너뜀': '최종 답을 먼저 맞혀 거치지 않은 단계는 건너뜀',
   '단계 통과 → 상태 줄을 다음 단계·힌트 0/3으로': '통과해서 다음 단계를 묻는 응답은 상태 줄에 다음 단계 번호와 힌트 0/3을 쓴다',
+  // v2 개념 단계표(C-6)
+  '또 막히면 기초 질문으로 내려감': '기초 질문으로 내려간다',
+  '기초 질문을 통과하면 원래 단계로 돌아옴': '원래 단계 질문을 다시 한다',
+  '기초 질문은 힌트 수에 넣지 않음': '기초 질문은 힌트 수에 넣지 않으며 한 단계에서 한 번만 한다',
+  '기초 질문 중에도 상태 줄 단계 번호 유지': '기초 질문을 하는 동안에도 상태 줄의 단계 번호는 원래 단계 그대로 쓴다',
+  '기초 질문 거친 단계를 풀이 기록에 표시': '(기초 질문 거침)',
 };
 for (const [name, phrase] of Object.entries(CASE_RULES)) {
   check(`K-3 대응: ${name}`, () => assert.ok(TUTOR_TEMPLATE.includes(phrase), `"${phrase}" 없음`));
@@ -62,7 +73,7 @@ check('개인정보를 묻지 않는 규칙 유지', () => {
 
 const len = TUTOR_TEMPLATE.length;
 console.log(`튜터 템플릿 ${TEMPLATE_VERSION} · 자리표시자 제외 ${len}자`);
-for (const [s, n] of results) console.log(`${s}  ${n}`);
+for (const [s, n] of results) console.log(`${s} ${n}`);
 const failed = results.filter(([s]) => s === '실패').length;
 console.log(`\n${results.length - failed}/${results.length} 통과`);
 process.exit(failed ? 1 : 0);
