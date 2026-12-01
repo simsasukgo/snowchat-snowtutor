@@ -49,8 +49,9 @@ const SAMPLES = [
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
-// 김준영 K-1(samples/K-1_샘플_기준단계표.json)의 S-4~S-6을 모의 응답에 더한다. 진단 힌트·힌트는 비어 있어 채워 넣는다.
-const K1_KEYWORDS = { 'S-4': /병렬|저항|회로/, 'S-5': /다익스트라/, 'S-6': /삽입\s*정렬|삽입정렬/ };
+// 김준영 K-1(samples/K-1_샘플_기준단계표.json)의 S-4~S-8을 모의 응답에 더한다. 진단 힌트·힌트는 비어 있어 채워 넣는다.
+// S-7·S-8은 개념 단계표(C-6): kind·concept·foundation을 그대로 넘긴다.
+const K1_KEYWORDS = { 'S-4': /병렬|저항|회로/, 'S-5': /다익스트라/, 'S-6': /삽입\s*정렬|삽입정렬/, 'S-7': /퀵\s*소트|로무토/, 'S-8': /1\/2\s*\+\s*1\/3|분수\s*덧셈/ };
 (function addK1() {
   try {
     const k1 = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'samples', 'K-1_샘플_기준단계표.json'), 'utf8'));
@@ -64,6 +65,9 @@ const K1_KEYWORDS = { 'S-4': /병렬|저항|회로/, 'S-5': /다익스트라/, '
         text: p.text,
         final_answer: p.final_answer,
         steps: p.steps.map((s) => ({
+          ...(s.kind ? { kind: s.kind } : {}),
+          ...(s.concept ? { concept: s.concept } : {}),
+          ...(s.foundation ? { foundation: s.foundation } : {}),
           goal: s.goal || s.question,
           question: s.question,
           expected: s.expected,
