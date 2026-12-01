@@ -79,10 +79,16 @@ function p4check(plan, sol, s) { // 구조·정답 유출 검사. 질이 좋은�
     const dh = (x.common_mistakes || []).map(m => String(m.hint || ''));
     if (dh.some(h => !/얼마|무엇|뭐|뭘|어느|어떤|어떻게|어디|몇|누구|언제/.test(h) || /않(?:을까|나|니|는지)요?\s*[?？]\s*$/.test(h))) bad.push((i + 1) + '단계 진단 힌트가 예/아니오 질문일 수 있음');
     if (num && dh.some(h => h.includes(e))) bad.push((i + 1) + '단계 진단 힌트에 기대 답 노출');
+    // 개념 단계표(C-6): kind·concept·foundation — workflow/assemble.js validateStepPlan과 같은 규칙
+    if (x.kind && !['concept', 'task'].includes(x.kind)) bad.push((i + 1) + '단계 kind 값(' + x.kind + ')이 concept/task가 아님');
+    if (x.kind === 'concept' && !x.concept) bad.push((i + 1) + '단계 개념 이름(concept) 없음');
+    if (x.foundation && (!x.foundation.question || x.foundation.expected == null || x.foundation.expected === '')) bad.push((i + 1) + '단계 기초 질문(foundation)의 질문/기대 답 비어 있음');
+    if (x.foundation && num && String(x.foundation.question || '').includes(e)) bad.push((i + 1) + '단계 기초 질문에 기대 답 노출');
   });
+  if (st.some(x => x.kind) && st.length && st[st.length - 1].kind !== 'task') bad.push('마지막 단계 kind가 task가 아님');
   if (st.length && !same(st[st.length - 1].expected, s.final_answer, s.kind)) bad.push('마지막 단계 기대 답이 최종 답과 다름: ' + st[st.length - 1].expected);
   const solRes = ((sol && sol.steps) || []).map(x => x.result);
-  const unmatched = st.filter(x => !solRes.some(r => same(x.expected, r, 'value') || String(r).includes(String(x.expected)) || String(x.expected).includes(String(r)))).length;
+  const unmatched = st.filter(x => x.kind !== 'concept' && !solRes.some(r => same(x.expected, r, 'value') || String(r).includes(String(x.expected)) || String(x.expected).includes(String(r)))).length;
   if (unmatched) bad.push('P2 풀이 결과와 안 맞는 기대 답 ' + unmatched + '개(재계산 의심, 사람이 확인)');
   return bad;
 }
