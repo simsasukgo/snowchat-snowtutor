@@ -1,5 +1,5 @@
 {
-  "_note": "K-1 샘플 6문제와 기준 단계표 (김준영, 초안 v1, 킥오프 확정 전). 팀이 만든 가상 문항. 정답·중간 값은 코드로 다시 계산해 확인. 형식은 P4 step_plan과 같되, hints는 비워 둠(기준 단계표는 기대 답 비교용).",
+  "_note": "K-1 샘플 6문제와 기준 단계표 (김준영, 초안 v1, 킥오프 확정 전). 팀이 만든 가상 문항. 정답·중간 값은 코드로 다시 계산해 확인. 형식은 P4 step_plan과 같되, hints는 비워 둠(기준 단계표는 기대 답 비교용). S-7·S-8은 개념 단계표(C-6) 형식: kind(concept/task)·concept·foundation(막힐 때 기초 질문). S-7은 교수님 예시(시연·기술 설명용), S-8은 발표 설명용 예시.",
   "problems": [
     {
       "id": "S-1",
@@ -449,6 +449,225 @@
             {
               "wrong": "[1, 2, 3, 4, 5, 6]",
               "diagnosis": "패스를 끝까지 다 함"
+            }
+          ],
+          "hints": []
+        }
+      ]
+    },
+    {
+      "id": "S-7",
+      "type": "절차 추적형",
+      "topic": "퀵소트 분할 (교수님 예시, 시연용)",
+      "text": "배열 [5, 3, 8, 1, 4]를 퀵소트로 정렬한다. 피벗을 마지막 원소로 잡고 로무토 방식으로 분할할 때, 첫 분할이 끝난 뒤 배열은?",
+      "final_answer": "[3, 1, 4, 5, 8]",
+      "steps": [
+        {
+          "id": 1,
+          "kind": "concept",
+          "concept": "분할 정복",
+          "goal": "퀵소트가 나눈 부분을 다시 정렬한다는 것을 안다",
+          "question": "퀵소트는 배열을 나눈 뒤 나뉜 각 부분을 어떻게 처리하나요?",
+          "expected": "각 부분을 다시 퀵소트",
+          "accept": [
+            "각각 다시 정렬",
+            "재귀로 다시 정렬"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "합친다",
+              "diagnosis": "병합 정렬과 혼동",
+              "hint": "퀵소트에서 나뉜 각 부분에는 어떤 작업을 다시 하나요?"
+            }
+          ],
+          "foundation": {
+            "concept": "정렬된 배열",
+            "question": "원소가 1개인 배열은 더 정렬해야 하나요, 이미 정렬된 상태인가요?",
+            "expected": "이미 정렬됨",
+            "accept": [
+              "정렬됨",
+              "더 정렬할 필요 없음"
+            ]
+          },
+          "hints": []
+        },
+        {
+          "id": 2,
+          "kind": "concept",
+          "concept": "피벗",
+          "goal": "피벗을 고르는 규칙을 안다",
+          "question": "피벗을 마지막 원소로 잡으면 이 배열의 피벗은 무엇인가요?",
+          "expected": "4",
+          "accept": [
+            "피벗은 4"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "5",
+              "diagnosis": "첫 원소를 피벗으로 잡음",
+              "hint": "문제에서 정한 피벗 위치는 배열의 어디인가요?"
+            }
+          ],
+          "foundation": {
+            "concept": "배열의 끝",
+            "question": "배열 [5, 3, 8, 1, 4]의 원소는 몇 개인가요?",
+            "expected": "5",
+            "accept": [
+              "5개"
+            ]
+          },
+          "hints": []
+        },
+        {
+          "id": 3,
+          "kind": "concept",
+          "concept": "분할",
+          "goal": "피벗보다 작거나 같은 값이 왼쪽으로 간다는 것을 안다",
+          "question": "첫 분할이 끝나면 피벗 4의 왼쪽에는 어떤 값들이 오나요?",
+          "expected": "3, 1",
+          "accept": [
+            "1, 3",
+            "3과 1"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "5, 8",
+              "diagnosis": "피벗보다 큰 값을 왼쪽에 둠",
+              "hint": "피벗 4보다 작은 값은 피벗의 어느 쪽으로 가나요?"
+            }
+          ],
+          "foundation": {
+            "concept": "값 비교",
+            "question": "3과 피벗 4를 비교하면 3은 피벗의 왼쪽과 오른쪽 중 어디로 가나요?",
+            "expected": "왼쪽",
+            "accept": [
+              "왼쪽으로"
+            ]
+          },
+          "hints": []
+        },
+        {
+          "id": 4,
+          "kind": "task",
+          "concept": "퀵소트 분할",
+          "goal": "첫 분할 결과 배열을 구한다",
+          "question": "로무토 방식으로 첫 분할을 끝낸 뒤 배열은 무엇인가요?",
+          "expected": "[3, 1, 4, 5, 8]",
+          "accept": [
+            "3, 1, 4, 5, 8"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "[1, 3, 4, 5, 8]",
+              "diagnosis": "첫 분할이 아니라 끝까지 정렬함",
+              "hint": "첫 분할에서는 피벗 왼쪽 값들의 순서가 어떻게 되나요?"
+            }
+          ],
+          "hints": []
+        }
+      ]
+    },
+    {
+      "id": "S-8",
+      "type": "계산형",
+      "topic": "분수 덧셈 (발표 설명용 예시)",
+      "text": "1/2 + 1/3을 계산하시오.",
+      "final_answer": "5/6",
+      "steps": [
+        {
+          "id": 1,
+          "kind": "concept",
+          "concept": "배수",
+          "goal": "배수를 구할 줄 안다",
+          "question": "3의 배수를 작은 것부터 세 개 말해 보세요.",
+          "expected": "3, 6, 9",
+          "accept": [
+            "3 6 9"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "3, 4, 5",
+              "diagnosis": "배수를 1씩 더한 수로 착각",
+              "hint": "3에 2를 곱하면 얼마인가요?"
+            }
+          ],
+          "foundation": {
+            "concept": "곱셈",
+            "question": "3 × 2는 얼마인가요?",
+            "expected": "6",
+            "accept": []
+          },
+          "hints": []
+        },
+        {
+          "id": 2,
+          "kind": "concept",
+          "concept": "최소공배수",
+          "goal": "두 수의 최소공배수를 구한다",
+          "question": "2와 3의 공배수 중 가장 작은 수는 무엇인가요?",
+          "expected": "6",
+          "accept": [
+            "6이요"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "5",
+              "diagnosis": "2와 3을 더함",
+              "hint": "5는 2로 나누어떨어지지 않아요. 2로도 3으로도 나누어떨어지는 가장 작은 수는 무엇인가요?"
+            }
+          ],
+          "foundation": {
+            "concept": "배수",
+            "question": "2의 배수를 작은 것부터 세 개 말해 보세요.",
+            "expected": "2, 4, 6",
+            "accept": [
+              "2 4 6"
+            ]
+          },
+          "hints": []
+        },
+        {
+          "id": 3,
+          "kind": "concept",
+          "concept": "통분",
+          "goal": "분모를 최소공배수로 맞춘다",
+          "question": "1/2을 분모가 6인 분수로 바꾸면 무엇인가요?",
+          "expected": "3/6",
+          "accept": [
+            "6분의 3"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "1/6",
+              "diagnosis": "분모만 바꾸고 분자는 그대로 둠",
+              "hint": "분모에 곱한 수를 분자에도 곱하면 분자는 얼마인가요?"
+            }
+          ],
+          "foundation": {
+            "concept": "곱셈",
+            "question": "분모 2에 무엇을 곱하면 6이 되나요?",
+            "expected": "3",
+            "accept": [
+              "3을 곱함"
+            ]
+          },
+          "hints": []
+        },
+        {
+          "id": 4,
+          "kind": "task",
+          "concept": "분수 덧셈",
+          "goal": "통분한 분수를 더한다",
+          "question": "1/2 + 1/3은 얼마인가요?",
+          "expected": "5/6",
+          "accept": [
+            "6분의 5"
+          ],
+          "common_mistakes": [
+            {
+              "wrong": "2/5",
+              "diagnosis": "분자끼리, 분모끼리 더함",
+              "hint": "두 분수의 분모를 같게 만들면 분모는 무엇인가요?"
             }
           ],
           "hints": []
