@@ -33,8 +33,12 @@ const bold = (text: string) => text.split(/\*\*(.+?)\*\*/g).map((part, j) => (j 
 function stepHits(steps: PlanStep[], text: string): Set<number> {
   const hits = new Set<number>();
   if (!text) return hits;
+  // 상태 줄 "[1번 문제 · 2/4단계 · 힌트 0/3]"은 앞의 수(2)가 현재 단계이고, 뒤의 수(4)는 전체 단계 수입니다.
+  const status = text.match(/(\d+)\s*\/\s*\d+\s*단계/);
+  const current = status ? steps[Number(status[1]) - 1] : undefined;
+  if (current) return hits.add(current.id);
   for (const s of steps) {
-    if (new RegExp(`(^|[^0-9])${s.id}\\s*단계`).test(text)) hits.add(s.id);
+    if (new RegExp(`(^|[^0-9/])${s.id}\\s*단계`).test(text)) hits.add(s.id);
   }
   if (hits.size) return hits;
   for (const s of steps) {
