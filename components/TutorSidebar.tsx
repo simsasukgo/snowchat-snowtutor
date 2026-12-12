@@ -1,0 +1,239 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { groupByCourse } from "@/lib/v6-library";
+import type { V6Snapshot, V6TutorProject } from "@/lib/v6-types";
+
+export type TutorSidebarProps = {
+  projects: V6TutorProject[];
+  activeId: string | null;
+  isCreatingNew: boolean;
+  busy: string;
+  onCreateNew: () => void;
+  onSelectProject: (id: string) => void;
+  onDuplicateProject: (id: string) => void;
+  onDeleteProject: (id: string) => void;
+  onRestoreSnapshot: (projectId: string, snapshotId: string) => void;
+};
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+function formatTime(iso: string) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const diff = Date.now() - d.getTime();
+  if (diff < 60_000) return "방금 전";
+  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}분 전`;
+  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}시간 전`;
+  return d.toLocaleString("ko-KR", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+function currentSnapshot(p: V6TutorProject): V6Snapshot | null {
+  for (let i = p.history.length - 1; i >= 0; i--) {
+    const h = p.history[i];
+    if (same(h.built, p.built) && same(h.form, p.form)) return h;
+  }
+  return null;
+}
+
+const versionOf = (p: V6TutorProject) => currentSnapshot(p)?.version ?? p.history[p.history.length - 1]?.version ?? "v1";
+const stepCountOf = (p: V6TutorProject) => p.built.plans[0]?.steps.length ?? 0;
+
+export default function TutorSidebar({
+  projects,
+  activeId,
+  isCreatingNew,
+  busy,
+  onCreateNew,
+  onSelectProject,
+  onDuplicateProject,
+  onDeleteProject,
+  onRestoreSnapshot,
+}: TutorSidebarProps) {
+  const [query, setQuery] = useState("");
+  const groups = useMemo(() => groupByCourse(projects, query), [projects, query]);
+  const active = activeId && !isCreatingNew ? projects.find((p) => p.id === activeId) ?? null : null;
+  const current = active ? currentSnapshot(active) : null;
+  const disabled = !!busy;
+
+  const remove = (p: V6TutorProject) => {
+    if (confirm(`‘${p.title}’ 튜터를 보관함에서 삭제할까요? 버전 이력도 함께 지워집니다.`)) {
+      onDeleteProject(p.id);
+    }
+  };
+
+  return (
+    <aside className="sidebar" aria-label="내 튜터 보관함">
+      <style>{SIDEBAR_CSS}</style>
+
+      <div className="sb-head">
+        <div className="sb-brand">
+          <span className="sb-logo" aria-hidden="true">❄</span>
+          <div>
+            <strong>SNOW 튜터랩</strong>
+            <small>선수 개념 과목 튜터</small>
+          </div>
+        </div>
+        <button
+          type="button"
+          className={`sb-new-btn${isCreatingNew ? " active" : ""}`}
+          onClick={onCreateNew}
+          disabled={disabled}
+        >
+          + 새 과제 튜터 만들기
+        </button>
+      </div>
+
+      <div className="sb-search">
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="과목·과제명 검색"
+          aria-label="보관함 검색"
+        />
+      </div>
+
+      <nav className="sb-list">
+        <div className="sb-label">
+          내 튜터 {projects.length ? <span>{projects.length}</span> : null}
+        </div>
+        {projects.length === 0 ? (
+          <p className="sb-empty">아직 만든 튜터가 없습니다. 오른쪽에서 과제를 입력해 첫 튜터를 만들어 보세요.</p>
+        ) : groups.length === 0 ? (
+          <p className="sb-empty">‘{query}’와 일치하는 튜터가 없습니다.</p>
+        ) : (
+          groups.map((g) => (
+            <section key={g.course} className="sb-group">
+              <h4>{g.course}</h4>
+              {g.items.map((p) => {
+                const isActive = p.id === activeId && !isCreatingNew;
+                return (
+                  <div key={p.id} className={`sb-item${isActive ? " active" : ""}`}>
+                    <button
+                      type="button"
+                      className="sb-item-main"
+                      onClick={() => onSelectProject(p.id)}
+                      disabled={disabled}
+                      aria-current={isActive ? "true" : undefined}
+                    >
+                      <span className="sb-item-title">{p.title}</span>
+                      <span className="sb-item-meta">
+                        <span className="sb-badge">{versionOf(p)}</span>
+                        <span>{stepCountOf(p)}단계</span>
+                        <span aria-hidden="true">·</span>
+                        <time dateTime={p.updatedAt}>{formatTime(p.updatedAt)}</time>
+                      </span>
+                    </button>
+                    <div className="sb-actions">
+                      <button
+                        type="button"
+                        title="복제"
+                        aria-label={`${p.title} 복제`}
+                        onClick={() => onDuplicateProject(p.id)}
+                        disabled={disabled}
+                      >
+                        ⧉
+                      </button>
+                      <button
+                        type="button"
+                        className="danger"
+                        title="삭제"
+                        aria-label={`${p.title} 삭제`}
+                        onClick={() => remove(p)}
+                        disabled={disabled}
+                      >
+                        🗑
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </section>
+          ))
+        )}
+      </nav>
+
+      {active && active.history.length > 0 && (
+        <section className="sb-history" aria-label="버전 이력">
+          <div className="sb-label">
+            버전 이력 <span>{active.history.length}</span>
+          </div>
+          <ol>
+            {[...active.history].reverse().map((h) => {
+              const isCurrent = h.id === current?.id;
+              return (
+                <li key={h.id} className={isCurrent ? "current" : ""}>
+                  <span className="sb-badge">{h.version}</span>
+                  <div className="sb-history-text">
+                    <span className="sb-history-note">{h.note || "저장됨"}</span>
+                    <time dateTime={h.at}>{formatTime(h.at)}</time>
+                  </div>
+                  {isCurrent ? (
+                    <span className="sb-current">현재</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="sb-restore"
+                      onClick={() => onRestoreSnapshot(active.id, h.id)}
+                      disabled={disabled}
+                    >
+                      되돌리기
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
+      {busy && <p className="sb-busy">{busy}…</p>}
+    </aside>
+  );
+}
+
+const SIDEBAR_CSS = `
+.sidebar { width: 272px; flex-shrink: 0; height: 100vh; position: sticky; top: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 12px; background: #f7f8fb; border-right: 1px solid #e3e6ee; color: #1f2430; overflow: hidden; }
+.sb-head { display: flex; flex-direction: column; gap: 12px; }
+.sb-brand { display: flex; align-items: center; gap: 10px; padding: 2px 4px; }
+.sb-logo { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: #12389a; color: #fff; font-size: 1.1rem; }
+.sb-brand strong { display: block; font-size: 1rem; color: #12389a; }
+.sb-brand small { display: block; font-size: .75rem; color: #6a7285; }
+.sb-new-btn { width: 100%; padding: 10px 12px; border: 0; border-radius: 9px; background: #12389a; color: #fff; font-weight: 700; font-size: .88rem; cursor: pointer; box-shadow: 0 1px 3px rgba(18,56,154,.25); }
+.sb-new-btn:hover:not(:disabled) { background: #0e2d7d; }
+.sb-new-btn.active { outline: 2px solid #9fb3e6; outline-offset: 2px; }
+.sb-search input { width: 100%; padding: 8px 10px; border: 1px solid #d8dce6; border-radius: 8px; background: #fff; font-size: .84rem; }
+.sb-search input:focus { outline: none; border-color: #12389a; box-shadow: 0 0 0 3px rgba(18,56,154,.1); }
+.sb-label { display: flex; align-items: center; gap: 6px; font-size: .72rem; font-weight: 700; letter-spacing: .04em; color: #6a7285; padding: 0 4px 4px; }
+.sb-label span { background: #e3e7f1; color: #3a4152; border-radius: 999px; padding: 0 7px; font-size: .7rem; }
+.sb-list { flex: 1; min-height: 80px; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+.sb-empty { font-size: .82rem; color: #6a7285; line-height: 1.5; padding: 10px; border: 1px dashed #d3d8e3; border-radius: 8px; margin: 4px 0; }
+.sb-group { margin-bottom: 10px; }
+.sb-group h4 { margin: 6px 4px 4px; font-size: .74rem; color: #8a91a3; font-weight: 600; }
+.sb-item { position: relative; display: flex; align-items: stretch; border-radius: 8px; margin-bottom: 2px; border: 1px solid transparent; }
+.sb-item:hover { background: #eceff5; }
+.sb-item.active { background: #fff; border-color: #c5d1ee; box-shadow: 0 1px 3px rgba(20,30,60,.06); }
+.sb-item-main { flex: 1; min-width: 0; text-align: left; padding: 7px 8px; border: 0; background: none; cursor: pointer; color: inherit; font: inherit; }
+.sb-item-title { display: block; font-size: .86rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-item.active .sb-item-title { color: #12389a; }
+.sb-item-meta { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: .72rem; color: #7a8193; }
+.sb-badge { display: inline-block; padding: 0 6px; border-radius: 5px; background: #e6ecfa; color: #12389a; font-weight: 700; font-size: .7rem; line-height: 1.5; }
+.sb-actions { display: none; align-items: center; gap: 2px; padding-right: 4px; }
+.sb-item:hover .sb-actions, .sb-item.active .sb-actions, .sb-item:focus-within .sb-actions { display: flex; }
+.sb-actions button { width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; font-size: .85rem; color: #5a6275; }
+.sb-actions button:hover:not(:disabled) { background: #dfe4ee; }
+.sb-actions button.danger:hover:not(:disabled) { background: #fde3e0; color: #b42318; }
+.sb-history { max-height: 36vh; overflow-y: auto; border-top: 1px solid #e3e6ee; padding-top: 10px; }
+.sb-history ol { list-style: none; margin: 0; padding: 0; }
+.sb-history li { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 7px; }
+.sb-history li.current { background: #eef3ff; }
+.sb-history-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sb-history-note { font-size: .79rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-history time { font-size: .7rem; color: #8a91a3; }
+.sb-current { font-size: .7rem; font-weight: 700; color: #17794a; }
+.sb-restore { border: 1px solid #c9d0de; background: #fff; border-radius: 6px; padding: 2px 8px; font-size: .72rem; cursor: pointer; color: #2d3445; white-space: nowrap; }
+.sb-restore:hover:not(:disabled) { border-color: #12389a; color: #12389a; }
+.sidebar button:disabled { opacity: .5; cursor: not-allowed; }
+.sb-busy { margin: 2px 4px 0; font-size: .75rem; color: #12389a; }
+@media (max-width: 860px) { .sidebar { width: 100%; height: auto; position: static; border-right: 0; border-bottom: 1px solid #e3e6ee; } .sb-list { max-height: 36vh; } }
+`;
