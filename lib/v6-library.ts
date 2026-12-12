@@ -90,7 +90,7 @@ export function loadLibrary(): V6TutorProject[] {
       if (Array.isArray(parsed)) {
         return parsed
           .filter(isProject)
-          .map((p) => ({ ...p, built: normalizeBuilt(p.built) }))
+          .map((p) => ({ ...p, form: { ...EMPTY_FORM, ...p.form }, built: normalizeBuilt(p.built) }))
           .sort(byUpdatedDesc);
       }
     }

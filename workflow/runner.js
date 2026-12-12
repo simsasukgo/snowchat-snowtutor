@@ -210,6 +210,8 @@ function createRunner(opts = {}) {
     return { text, system_prompt: systemPrompt, reference, validation, source };
   }
 
+  const scoped = (session, intent) => (session.state.class_scope ? { ...intent, class_scope: session.state.class_scope } : intent);
+
   /** 새 입력·정답 확인 경로 */
   async function solvePath(session, message, trace) {
     const raw = await node('P1', models.fast, fill(P1, { history: renderHistory(session.history), message }), { message, history: session.history }, trace);
@@ -225,7 +227,7 @@ function createRunner(opts = {}) {
       session.state.pending = pending;
       return { outcome: 'confirm', reply: confirmReply(pending), data: { intent_config: ic, checks } };
     }
-    const plans = await pool(solved, 3, (s) => planOneChecked(s, ic.intent, trace));
+    const plans = await pool(solved, 3, (s) => planOneChecked(s, scoped(session, ic.intent), trace));
     // 안전장치: P4가 최종 답을 검산 답과 다르게 바꾸면 한 번 다시 만들고, 그래도 다르면 교수자 확인으로 멈춘다.
     const drifted = plans.filter((p) => p.drift);
     if (drifted.length) {
@@ -278,7 +280,7 @@ function createRunner(opts = {}) {
         st.pending = pending;
         return { outcome: 'confirm', reply: confirmReply(pending), data: { changes, warnings, checks } };
       }
-      const newPlans = await pool(solved, 3, (s) => planOneChecked(s, intent, trace));
+      const newPlans = await pool(solved, 3, (s) => planOneChecked(s, scoped(session, intent), trace));
       const drifted = newPlans.filter((p) => p.drift);
       if (drifted.length) {
         const items = drifted.map((p) => ({ ...solved.find((s) => s.problem.no === p.no).check, status: 'uncertain', note: `단계표의 최종 답(${p.final_answer})이 검산 답과 달라 멈췄습니다` }));
@@ -347,9 +349,12 @@ function createRunner(opts = {}) {
    * 한 턴 실행. 스튜디오처럼 매 메시지마다 시작 노드부터 다시 흐른다.
    * @returns {{ category, outcome, reply, trace, data }}
    */
-  async function runTurn(session, message) {
+  // opts.classScope: 교수자가 적은 "수업에서 다룬 내용". P4(개념 설계)의 intent에만 덧붙인다.
+  async function runTurn(session, message, opts = {}) {
     const trace = [];
-    const blocked = checkGuardrail(message);
+    if (typeof opts.classScope === 'string') session.state.class_scope = opts.classScope.trim().slice(0, 600);
+    const blocked = checkGuardrail([message, opts.classScope].filter(Boolean).join('\n'));
+    if (blocked.length) session.state.class_scope = '';
     trace.push({ node: 'P0', model: 'rule', ms: 0, ok: !blocked.length, note: blocked.join(', ') });
     let result;
     let category = 'blocked';

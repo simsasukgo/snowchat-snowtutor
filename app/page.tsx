@@ -82,6 +82,7 @@ function Copy({ text, label = "복사" }: { text: string; label?: string }) {
 const professorMessage = (f: Form) =>
   [
     `${f.title.trim()}.`,
+    f.course?.trim() && `과목명은 ${f.course.trim()}.`,
     "답은 주지 말고, 이 과제를 풀기 위해 먼저 알아야 할 개념부터 하나씩 확인하게 해 줘.",
     f.confusing.trim() && `학생들이 헷갈리는 점: ${f.confusing.trim()}`,
     f.revealAfter && "다 풀면 정답 알려줘도 돼.",
@@ -156,7 +157,7 @@ export default function Page() {
   );
 
   const guard = useMemo(
-    () => checkGuardrail([form.title, form.problem, form.answer, form.confusing].join("\n")),
+    () => checkGuardrail([form.title, form.course, form.scope, form.problem, form.answer, form.confusing].join("\n")),
     [form],
   );
   const set = (k: keyof Form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
@@ -503,6 +504,14 @@ export default function Page() {
                 <input className="text" value={form.title} onChange={set("title")} placeholder="예: 정렬 알고리즘 과제" />
               </label>
               <label className="mt">
+                과목명 <span className="hint">선택</span>
+                <input className="text" value={form.course} onChange={set("course")} placeholder="예: 알고리즘" />
+              </label>
+              <label className="mt">
+                수업에서 다룬 내용 <span className="hint">선택 · 선수 개념을 이 범위와 용어에 맞춥니다</span>
+                <textarea rows={2} value={form.scope} onChange={set("scope")} placeholder="예: 3주차 분할 정복, 4주차 퀵소트(로무토 분할)까지 배움. 시간 복잡도는 아직 안 배움" />
+              </label>
+              <label className="mt">
                 과제 문항 <span className="hint">학생에게 공지한 문항 그대로</span>
                 <textarea rows={4} value={form.problem} onChange={set("problem")} />
               </label>
@@ -591,6 +600,7 @@ export default function Page() {
                 built={active.built}
                 plan={plan}
                 check={check}
+                scope={active.form.scope}
                 busy={busy}
                 reviseNote={reviseNote}
                 onSaveSteps={handleSaveSteps}

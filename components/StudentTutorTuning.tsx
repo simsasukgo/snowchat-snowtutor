@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Msg } from "@/lib/types";
 import type { Built, PlanStep } from "@/lib/v6-types";
 
@@ -29,6 +29,44 @@ const QUICK_FEEDBACK = [
 ];
 
 const bold = (text: string) => text.split(/\*\*(.+?)\*\*/g).map((part, j) => (j % 2 ? <b key={j}>{part}</b> : part));
+
+const isRow = (line: string) => /^\s*\|.*\|\s*$/.test(line);
+const rowCells = (line: string) => line.trim().slice(1, -1).split("|").map((c) => c.trim());
+
+// 튜터의 풀이 기록은 마크다운 표로 옵니다. 표 부분만 표로 그리고, 복사는 원문 그대로 합니다(교수 보고서에 붙여 넣기용).
+function renderReply(text: string) {
+  const lines = text.split("\n");
+  const out: ReactNode[] = [];
+  let buffer: string[] = [];
+  const flush = () => {
+    if (buffer.length) out.push(<span key={out.length}>{bold(buffer.join("\n"))}</span>);
+    buffer = [];
+  };
+  for (let i = 0; i < lines.length; i++) {
+    if (!(isRow(lines[i]) && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? ""))) {
+      buffer.push(lines[i]);
+      continue;
+    }
+    flush();
+    const start = i;
+    const head = rowCells(lines[i]);
+    const rows: string[][] = [];
+    for (i += 2; i < lines.length && isRow(lines[i]); i++) rows.push(rowCells(lines[i]));
+    const raw = lines.slice(start, i).join("\n");
+    i--;
+    out.push(
+      <div key={out.length} className="reply-table">
+        <table>
+          <thead><tr>{head.map((c, j) => <th key={j}>{c}</th>)}</tr></thead>
+          <tbody>{rows.map((r, k) => <tr key={k}>{r.map((c, j) => <td key={j}>{bold(c)}</td>)}</tr>)}</tbody>
+        </table>
+        <button type="button" className="tune-link" onClick={() => navigator.clipboard?.writeText(raw)}>표 복사 (과제로 낼 때)</button>
+      </div>,
+    );
+  }
+  flush();
+  return out;
+}
 
 function stepHits(steps: PlanStep[], text: string): Set<number> {
   const hits = new Set<number>();
@@ -151,7 +189,7 @@ export default function StudentTutorTuning({
                 <div key={i} className="bubble user">{m.content}</div>
               ) : (
                 <div key={i} className="tune-turn">
-                  <div className="bubble assistant">{bold(m.content)}</div>
+                  <div className="bubble assistant">{renderReply(m.content)}</div>
                   <div className="tune-meta">
                     {m.tunedNote && <span className="tune-badge" title={m.tunedNote}>규칙 반영됨</span>}
                     {m.previousContent !== undefined && (
@@ -179,7 +217,7 @@ export default function StudentTutorTuning({
                   {showPrev[i] && m.previousContent !== undefined && (
                     <div className="tune-prev">
                       <span>이전 답변</span>
-                      <div>{bold(m.previousContent)}</div>
+                      <div>{renderReply(m.previousContent)}</div>
                     </div>
                   )}
                   {tuneAt === i && (
@@ -299,6 +337,9 @@ export default function StudentTutorTuning({
 }
 
 const TUNING_CSS = `
+.reply-table { white-space: normal; overflow-x: auto; margin: 8px 0 2px; }
+.reply-table table { border-collapse: collapse; font-size: 12.5px; background: #fff; }
+.reply-table th, .reply-table td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
 .tuning-layout { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; margin-top: 14px; align-items: start; }
 @media (max-width: 960px) { .tuning-layout { grid-template-columns: 1fr; } }
 .tuning-chat { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; height: 580px; background: #fff; min-width: 0; }
