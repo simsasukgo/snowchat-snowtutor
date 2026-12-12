@@ -1,23 +1,36 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import ConceptPlanCard from "@/components/ConceptPlanCard";
+import ExportModal from "@/components/ExportModal";
+import StudentTutorTuning, { type TunedMsg } from "@/components/StudentTutorTuning";
+import TutorSidebar from "@/components/TutorSidebar";
 import { checkGuardrail } from "@/lib/guardrail";
 import { SAMPLES } from "@/lib/samples";
-import { type Msg } from "@/lib/types";
+import type { Msg } from "@/lib/types";
+import { buildProfessorDesignHtml, buildStudentGuideHtml, openPrintHtml, type V6ExportPayload } from "@/lib/v6-export";
+import {
+  createProject,
+  deleteProject,
+  duplicateProject,
+  loadLibrary,
+  pushVersionSnapshot,
+  restoreVersion,
+  saveLibrary,
+  upsertProject,
+} from "@/lib/v6-library";
+import {
+  DEFAULT_V6_EXPORT_SECTIONS,
+  EMPTY_FORM,
+  V6_NOTICE,
+  type Built,
+  type Form,
+  type PlanStep,
+  type V6TutorProject,
+} from "@/lib/v6-types";
 
-// 교수자 입력 → workflow/(풀이 · 검산 · 선수 개념 단계 · 튜터 지침) → 학생 체험 → SNOWCHAT에 올리기
-const STORE_KEY = "snow-tutorlab-v6";
-
+// 교수자 입력 → workflow/(풀이 · 검산 · 선수 개념 단계 · 튜터 지침) → 학생 체험·튜닝 → SNOWCHAT 올리기 · PDF 저장
 type View = "input" | "progress" | "confirm" | "result";
-type Foundation = { concept?: string; question: string; expected?: string };
-type PlanStep = { id: number; kind?: "concept" | "task"; concept?: string; goal?: string; question: string; expected: string; foundation?: Foundation };
-type Plan = { no: number; final_answer: string; steps: PlanStep[] };
-type Check = { no: number; status: string; final_answer: string; given_answer?: string | null; note?: string };
-type Built = { plans: Plan[]; checks: Check[]; systemPrompt: string; suggested: string[]; course: string; mock: boolean };
-type Form = { title: string; problem: string; answer: string; confusing: string; revealAfter: boolean };
-
-const EMPTY: Form = { title: "", problem: "", answer: "", confusing: "", revealAfter: false };
-const NOTICE = "이 튜터는 과제의 답을 바로 알려 주지 않습니다. 과제를 풀기 전에 필요한 개념부터 하나씩 물어보고, 모르면 더 쉬운 질문으로 내려갑니다. 막히면 \"지금 단계 힌트 줘\"라고 물어보세요. 다 풀면 \"내 풀이 기록 보여 줘\"로 기록을 받아 과제와 함께 내면 됩니다. 이름·학번 같은 개인정보는 입력하지 마세요.";
 
 const accessCode = () => {
   try {
@@ -28,7 +41,11 @@ const accessCode = () => {
 };
 
 async function post<T>(url: string, body: unknown, retried = false): Promise<T> {
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "x-access-code": accessCode() }, body: JSON.stringify(body) });
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-access-code": accessCode() },
+    body: JSON.stringify(body),
+  });
   if (res.status === 401 && !retried) {
     const input = window.prompt("접속 코드를 입력해 주세요.");
     if (input) {
@@ -44,19 +61,11 @@ async function post<T>(url: string, body: unknown, retried = false): Promise<T> 
   return data as T;
 }
 
-function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 function Copy({ text, label = "복사" }: { text: string; label?: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
+      type="button"
       className="ghost"
       onClick={async () => {
         await navigator.clipboard.writeText(text);
@@ -64,7 +73,7 @@ function Copy({ text, label = "복사" }: { text: string; label?: string }) {
         setTimeout(() => setDone(false), 1500);
       }}
     >
-      {done ? "복사됨" : label}
+      {done ? "복사됨 ✓" : label}
     </button>
   );
 }
@@ -81,43 +90,41 @@ const professorMessage = (f: Form) =>
     .filter(Boolean)
     .join(" ");
 
+type WfRes = Omit<Built, "course"> & { outcome: string; reply: string; session: unknown; course: string | { name?: string } | null };
+
 export default function Page() {
+  const [projects, setProjects] = useState<V6TutorProject[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [view, setView] = useState<View>("input");
-  const [form, setForm] = useState<Form>(EMPTY);
-  const [built, setBuilt] = useState<Built | null>(null);
-  const [session, setSession] = useState<unknown>(null);
+  const [form, setForm] = useState<Form>(EMPTY_FORM);
+  const [pendingSession, setPendingSession] = useState<unknown>(null);
   const [confirmText, setConfirmText] = useState("");
   const [reply, setReply] = useState("");
-  const [chat, setChat] = useState<Msg[]>([]);
-  const [chatInput, setChatInput] = useState("");
+  const [chat, setChat] = useState<TunedMsg[]>([]);
+  const [reviseNote, setReviseNote] = useState("");
+  const [exportOpen, setExportOpen] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [elapsed, setElapsed] = useState(0);
   const loaded = useRef(false);
-  const chatEnd = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    try {
-      const s = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
-      if (s) {
-        setForm({ ...EMPTY, ...(s.form ?? {}) });
-        setBuilt(s.built ?? null);
-        setView(s.built ? "result" : "input");
-      }
-    } catch {}
+    const lib = loadLibrary();
+    setProjects(lib);
+    if (lib.length > 0) {
+      setActiveId(lib[0].id);
+      setForm(lib[0].form);
+      setView("result");
+    } else {
+      setView("input");
+    }
     loaded.current = true;
   }, []);
 
   useEffect(() => {
     if (!loaded.current) return;
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ form, built }));
-    } catch {}
-  }, [form, built]);
-
-  useEffect(() => {
-    if (chat.length) chatEnd.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [chat]);
+    saveLibrary(projects);
+  }, [projects]);
 
   useEffect(() => {
     if (view !== "progress") return;
@@ -126,20 +133,56 @@ export default function Page() {
     return () => clearInterval(t);
   }, [view]);
 
-  const guard = useMemo(() => checkGuardrail([form.title, form.problem, form.answer, form.confusing].join("\n")), [form]);
+  const active = useMemo(
+    () => (activeId ? projects.find((p) => p.id === activeId) ?? null : null),
+    [projects, activeId],
+  );
+  const activeVersion = active?.history[active.history.length - 1]?.version ?? "v1";
+
+  const exportPayload: V6ExportPayload | null = useMemo(
+    () =>
+      active
+        ? {
+            courseName: active.courseName,
+            title: active.title,
+            version: activeVersion,
+            form: active.form,
+            built: active.built,
+          }
+        : null,
+    [active, activeVersion],
+  );
+
+  const guard = useMemo(
+    () => checkGuardrail([form.title, form.problem, form.answer, form.confusing].join("\n")),
+    [form],
+  );
   const set = (k: keyof Form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
   const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-  type WfRes = Built & { outcome: string; reply: string; session: unknown; course: { name?: string } | null };
+  // 1. 워크플로우 실행 (새 튜터 생성 or 정답 확인 이어가기)
   async function runWorkflow(message: string, prevSession: unknown) {
     setBusy("만드는 중");
     setError("");
+    setReviseNote("");
     setView("progress");
     try {
       const r = await post<WfRes>("/api/workflow", { message, session: prevSession });
-      setSession(r.session);
+      setPendingSession(r.session);
       if (r.outcome === "bundle" || r.outcome === "revised") {
-        setBuilt({ plans: r.plans, checks: r.checks, systemPrompt: r.systemPrompt, suggested: r.suggested, course: r.course?.name || form.title, mock: r.mock });
+        const nextBuilt: Built = {
+          plans: r.plans,
+          checks: r.checks,
+          systemPrompt: r.systemPrompt,
+          suggested: r.suggested,
+          course: typeof r.course === "string" ? r.course : (r.course?.name || form.title),
+          mock: r.mock,
+          extraRules: [],
+          notice: V6_NOTICE,
+        };
+        const created = createProject({ form, built: nextBuilt, session: r.session, note: "선수 개념 생성" });
+        setProjects((prev) => upsertProject(prev, created));
+        setActiveId(created.id);
         setChat([]);
         setView("result");
         window.scrollTo({ top: 0 });
@@ -158,16 +201,169 @@ export default function Page() {
     }
   }
 
-  const send = async (text: string) => {
-    if (!text.trim() || !built) return;
+  // 2. 보관함 조작
+  const handleCreateNew = () => {
+    setForm(EMPTY_FORM);
+    setPendingSession(null);
+    setError("");
+    setReviseNote("");
+    setView("input");
+    window.scrollTo({ top: 0 });
+  };
+
+  const handleSelectProject = (id: string) => {
+    const target = projects.find((p) => p.id === id);
+    if (!target) return;
+    setActiveId(id);
+    setForm(target.form);
+    setChat([]);
+    setReviseNote("");
+    setError("");
+    setView("result");
+    window.scrollTo({ top: 0 });
+  };
+
+  const handleDuplicateProject = (id: string) => {
+    const target = projects.find((p) => p.id === id);
+    if (!target) return;
+    const copy = duplicateProject(target);
+    setProjects((prev) => upsertProject(prev, copy));
+    setActiveId(copy.id);
+    setForm(copy.form);
+    setChat([]);
+    setView("result");
+    setReviseNote("보관함에서 튜터를 복제했습니다.");
+  };
+
+  const handleDeleteProject = (id: string) => {
+    const remaining = deleteProject(projects, id);
+    setProjects(remaining);
+    if (activeId === id) {
+      if (remaining.length > 0) {
+        setActiveId(remaining[0].id);
+        setForm(remaining[0].form);
+        setView("result");
+      } else {
+        setActiveId(null);
+        setForm(EMPTY_FORM);
+        setView("input");
+      }
+      setChat([]);
+    }
+  };
+
+  const handleRestoreSnapshot = (projectId: string, snapshotId: string) => {
+    const target = projects.find((p) => p.id === projectId);
+    if (!target) return;
+    const restored = restoreVersion(target, snapshotId);
+    setProjects((prev) => upsertProject(prev, restored));
+    setForm(restored.form);
+    const snap = target.history.find((h) => h.id === snapshotId);
+    setReviseNote(snap ? `${snap.version} 버전으로 되돌렸습니다.` : "선택한 버전으로 되돌렸습니다.");
+  };
+
+  // 3. 선수 개념 단계 직접 편집 → /api/workflow(action: reassemble)로 공식 템플릿 재조립 + 버전업
+  const handleSaveSteps = async (nextSteps: PlanStep[]) => {
+    if (!active) return;
+    setBusy("단계 수정 반영 중");
+    setError("");
+    try {
+      const nextPlans = active.built.plans.map((p, idx) => (idx === 0 ? { ...p, steps: nextSteps } : p));
+      const res = await post<{ systemPrompt: string; session: unknown }>("/api/workflow", {
+        action: "reassemble",
+        session: active.session,
+        plans: nextPlans,
+        extraRules: active.built.extraRules ?? [],
+        course: active.courseName,
+        problemText: active.form.problem,
+        revealAfter: active.form.revealAfter,
+        basePrompt: active.built.systemPrompt,
+      });
+      const nextBuilt: Built = { ...active.built, plans: nextPlans, systemPrompt: res.systemPrompt };
+      const updated = pushVersionSnapshot(active, nextBuilt, "선수 개념 단계 직접 편집", res.session);
+      setProjects((prev) => upsertProject(prev, updated));
+      setReviseNote("수정한 선수 개념 단계가 시스템 프롬프트와 새 버전에 반영되었습니다.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "단계 저장에 실패했습니다.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  // 4. 자연어 수정 요청 (P6 workflow 수정 시도 → 보완 규칙과 함께 시스템 프롬프트 재조립)
+  const applyFeedbackToProject = async (target: V6TutorProject, feedback: string, notePrefix: string) => {
+    let nextPlans = target.built.plans;
+    let nextChecks = target.built.checks;
+    let nextSession = target.session;
+    let basePrompt = target.built.systemPrompt;
+
+    // 기존 workflow 세션이 있으면 P6 수정 노드를 호출해 단계표·지침을 함께 갱신한다.
+    if (target.session) {
+      try {
+        const wfRes = await post<WfRes>("/api/workflow", { message: feedback, session: target.session });
+        if (wfRes.outcome === "revised" || wfRes.outcome === "bundle") {
+          nextPlans = wfRes.plans.length ? wfRes.plans : nextPlans;
+          nextChecks = wfRes.checks.length ? wfRes.checks : nextChecks;
+          nextSession = wfRes.session;
+          if (wfRes.systemPrompt) basePrompt = wfRes.systemPrompt;
+        }
+      } catch {
+        // 세션 수정이 불가능한 경우 보완 규칙 재조립으로 안전하게 이어간다.
+      }
+    }
+
+    const nextRules = [...(target.built.extraRules ?? []), feedback];
+    const reassembled = await post<{ systemPrompt: string; session: unknown }>("/api/workflow", {
+      action: "reassemble",
+      session: nextSession,
+      plans: nextPlans,
+      extraRules: nextRules,
+      course: target.courseName,
+      problemText: target.form.problem,
+      revealAfter: target.form.revealAfter,
+      basePrompt,
+    });
+
+    const nextBuilt: Built = {
+      ...target.built,
+      plans: nextPlans,
+      checks: nextChecks,
+      extraRules: nextRules,
+      systemPrompt: reassembled.systemPrompt,
+    };
+    const updated = pushVersionSnapshot(target, nextBuilt, `${notePrefix}: ${feedback}`, reassembled.session);
+    setProjects((prev) => upsertProject(prev, updated));
+    return updated;
+  };
+
+  const handleReviseByRequest = async (reqText: string) => {
+    if (!active || !reqText.trim()) return;
+    setBusy("요청 반영 중");
+    setError("");
+    try {
+      await applyFeedbackToProject(active, reqText.trim(), "수정 요청");
+      setReviseNote(`수정 요청을 반영해 새 버전으로 저장했습니다: "${reqText.trim()}"`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "수정 반영에 실패했습니다.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  // 5. 학생 체험 대화 전송
+  const handleSendMessage = async (text: string) => {
+    if (!text.trim() || !active) return;
     setBusy("튜터가 답하는 중");
     setError("");
-    const messages: Msg[] = [...chat, { role: "user", content: text.trim() }];
-    setChat(messages);
-    setChatInput("");
+    const nextChat: TunedMsg[] = [...chat, { role: "user", content: text.trim() }];
+    setChat(nextChat);
     try {
-      const { answer } = await post<{ answer: string }>("/api/llm", { step: "tutor", payload: { systemPrompt: built.systemPrompt, messages, materials: [], referenceSolution: "" } });
-      setChat([...messages, { role: "assistant", content: answer }]);
+      const apiMsgs: Msg[] = nextChat.map(({ role, content }) => ({ role, content }));
+      const { answer } = await post<{ answer: string }>("/api/llm", {
+        step: "tutor",
+        payload: { systemPrompt: active.built.systemPrompt, messages: apiMsgs, materials: [], referenceSolution: "" },
+      });
+      setChat([...nextChat, { role: "assistant", content: answer }]);
     } catch (e) {
       setError(e instanceof Error ? e.message : "오류가 발생했습니다.");
     } finally {
@@ -175,258 +371,291 @@ export default function Page() {
     }
   };
 
-  function reset() {
-    if (!confirm("지금 넣은 과제와 만든 튜터가 모두 지워집니다. 새 과제로 다시 시작할까요?")) return;
-    localStorage.removeItem(STORE_KEY);
-    location.reload();
-  }
+  // 6. 말풍선 대화형 튜닝 → 규칙 반영·버전업 → 같은 질문 즉시 재답변
+  const handleTuneReply = async (
+    assistantIndex: number,
+    studentMessage: string,
+    assistantReply: string,
+    feedback: string,
+  ) => {
+    if (!active || !feedback.trim()) return;
+    setBusy("답변 튜닝 반영 중");
+    setError("");
+    try {
+      const updated = await applyFeedbackToProject(active, feedback.trim(), "답변 튜닝");
+      const contextBefore: Msg[] = chat
+        .slice(0, assistantIndex)
+        .map(({ role, content }) => ({ role, content }));
+      const messagesForRetry: Msg[] =
+        contextBefore.length > 0 ? contextBefore : [{ role: "user", content: studentMessage }];
+      const { answer } = await post<{ answer: string }>("/api/llm", {
+        step: "tutor",
+        payload: { systemPrompt: updated.built.systemPrompt, messages: messagesForRetry, materials: [], referenceSolution: "" },
+      });
+      setChat((prev) =>
+        prev.map((m, idx) =>
+          idx === assistantIndex
+            ? { role: "assistant", content: answer, previousContent: assistantReply, tunedNote: feedback.trim() }
+            : m,
+        ),
+      );
+      setReviseNote(`답변 튜닝을 반영해 새 버전으로 저장했습니다: "${feedback.trim()}"`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "답변 튜닝에 실패했습니다.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const quickProfessorPdf = () => {
+    if (!exportPayload) return;
+    const ok = openPrintHtml(buildProfessorDesignHtml(exportPayload, DEFAULT_V6_EXPORT_SECTIONS));
+    if (!ok) setExportOpen(true);
+  };
+
+  const quickStudentPdf = () => {
+    if (!exportPayload) return;
+    const ok = openPrintHtml(buildStudentGuideHtml(exportPayload));
+    if (!ok) setExportOpen(true);
+  };
 
   const stage = view === "result" ? 3 : view === "input" ? 1 : 2;
-  const plan = built?.plans[0];
-  const check = built?.checks.find((c) => c.no === plan?.no);
-  const concepts = plan?.steps.filter((s) => s.kind !== "task") ?? [];
-  const tasks = plan?.steps.filter((s) => s.kind === "task") ?? [];
-  const hasConcepts = plan?.steps.some((s) => s.kind || s.concept);
+  const plan = active?.built.plans[0];
+  const check = active?.built.checks.find((c) => c.no === plan?.no);
+  const notice = active?.built.notice?.trim() || V6_NOTICE;
 
   return (
-    <main className="wrap">
-      <header className="top">
-        <div>
-          <h1>SNOW 튜터랩</h1>
-          <p className="sub">교수님은 과제만 넣으세요. 튜터랩이 그 과제를 풀려면 먼저 알아야 할 개념(선수 개념)을 찾고, 학생은 그 개념을 하나씩 확인받은 뒤 과제를 풉니다.</p>
-        </div>
-      </header>
+    <div className="app-shell">
+      <TutorSidebar
+        projects={projects}
+        activeId={activeId}
+        isCreatingNew={view === "input" || view === "progress" || view === "confirm"}
+        busy={busy}
+        onCreateNew={handleCreateNew}
+        onSelectProject={handleSelectProject}
+        onDuplicateProject={handleDuplicateProject}
+        onDeleteProject={handleDeleteProject}
+        onRestoreSnapshot={handleRestoreSnapshot}
+      />
 
-      <ol className="where" aria-label="진행 상황">
-        {["과제 넣기", "선수 개념 찾기", "확인 · 학생 체험"].map((l, i) => {
-          const st = stage === i + 1 ? "on" : stage > i + 1 ? "done" : "";
-          return (
-            <li key={l} className={st} aria-current={st === "on" ? "step" : undefined}>
-              <span className="dot">{st === "done" ? "✓" : i + 1}</span>
-              <span className="lbl">{l}</span>
-            </li>
-          );
-        })}
-      </ol>
-
-      {error && <p className="error" role="alert">{error}</p>}
-
-      {view === "input" && (
-        <section className="card">
-          <p className="who">교수님이 하는 일</p>
-          <h2>어떤 과제로 튜터를 만들까요?</h2>
-          <p className="hint">과제명과 과제 문항만 넣으면 됩니다. 정답을 알면 함께 넣어 주세요. 튜터랩이 푼 답과 대조합니다.</p>
-
-          <div className="row gap mt">
-            <span className="hint">예시로 채우기</span>
-            {SAMPLES.map((s) => (
-              <button
-                key={s.label}
-                className="chip"
-                onClick={() => setForm({ ...EMPTY, title: s.input.title, problem: s.input.problem, answer: s.answer ?? "", confusing: s.input.commonMistakes.split("\n")[0] ?? "" })}
-              >
-                {s.label}
+      <main className="main-stage">
+        <div className="stage-inner">
+          <header className="top">
+            <div>
+              <h1>SNOW 튜터랩</h1>
+              <p className="sub">
+                교수님은 과제만 넣으세요. 튜터랩이 먼저 알아야 할 선수 개념을 찾고, 학생 체험·답변 튜닝과 PDF 저장까지 한 번에 마칩니다.
+              </p>
+            </div>
+            {view === "result" && exportPayload && (
+              <button type="button" className="primary" onClick={() => setExportOpen(true)}>
+                PDF 저장 · 내보내기
               </button>
-            ))}
-          </div>
+            )}
+          </header>
 
-          <label className="mt">
-            과제명
-            <input className="text" value={form.title} onChange={set("title")} placeholder="예: 정렬 알고리즘 과제" />
-          </label>
-          <label className="mt">
-            과제 문항 <span className="hint">학생에게 공지한 문항 그대로</span>
-            <textarea rows={4} value={form.problem} onChange={set("problem")} />
-          </label>
-          <label className="mt">
-            정답 <span className="hint">선택 · 알면 넣어 주세요</span>
-            <input className="text" value={form.answer} onChange={set("answer")} placeholder="예: [3, 1, 4, 5, 8]" />
-          </label>
-
-          <details>
-            <summary>더 자세히 정하기 (선택)</summary>
-            <label className="mt">
-              학생들이 자주 헷갈리는 점 <span className="hint">튜터가 이 부분을 꼭 짚습니다</span>
-              <input className="text" value={form.confusing} onChange={set("confusing")} placeholder="예: 첫 원소를 피벗으로 잡음" />
-            </label>
-            <label className="check mt">
-              <input type="checkbox" checked={form.revealAfter} onChange={(e) => setForm({ ...form, revealAfter: e.target.checked })} />
-              학생이 모든 개념과 과제를 마치면 정답을 확인해 줘도 됩니다
-            </label>
-          </details>
-
-          {guard.length > 0 && <p className="error">입력에 {guard.join(", ")}이(가) 포함된 것 같습니다. 학생 정보는 지우고 진행해 주세요.</p>}
-          <div className="row mt">
-            <button className="primary big" disabled={!form.title.trim() || !form.problem.trim() || guard.length > 0 || !!busy} onClick={() => runWorkflow(professorMessage(form), null)}>
-              선수 개념 찾기 →
-            </button>
-          </div>
-          <p className="hint">학생 정보는 입력받거나 저장하지 않습니다. 예시 과제는 팀이 만든 가상 과제입니다.</p>
-        </section>
-      )}
-
-      {view === "progress" && (
-        <section className="card">
-          <p className="who">튜터랩이 하는 일</p>
-          <h2>선수 개념을 찾는 중이에요</h2>
-          <ol className="plist">
-            {[
-              ["과제 풀기", 0],
-              ["처음부터 다시 계산해 검산하기", 25],
-              ["먼저 알아야 할 개념 찾기", 45],
-              ["학생용 튜터 지침 만들기", 80],
-            ].map(([l, t], i, arr) => {
-              const next = (arr[i + 1]?.[1] as number) ?? Infinity;
-              const st = elapsed >= next ? "done" : elapsed >= (t as number) ? "run" : "wait";
+          <ol className="where" aria-label="진행 상황">
+            {["과제 넣기", "선수 개념 찾기", "확인 · 체험 · PDF"].map((l, i) => {
+              const st = stage === i + 1 ? "on" : stage > i + 1 ? "done" : "";
               return (
-                <li key={l as string} className={st}>
-                  <i>{st === "done" ? "✓" : st === "run" ? <span className="dots" aria-hidden="true"><b /><b /><b /></span> : i + 1}</i>
-                  <b>{l}</b>
+                <li key={l} className={st} aria-current={st === "on" ? "step" : undefined}>
+                  <span className="dot">{st === "done" ? "✓" : i + 1}</span>
+                  <span className="lbl">{l}</span>
                 </li>
               );
             })}
           </ol>
-          <p className="hint mt">보통 1~2분 걸립니다 · {elapsed}초</p>
-        </section>
-      )}
 
-      {view === "confirm" && (
-        <section className="card">
-          <p className="who">교수님 확인이 필요해요</p>
-          <h2>정답을 한 번 확인해 주세요</h2>
-          <pre className="mt">{confirmText}</pre>
-          <label className="mt">
-            답변
-            <textarea rows={2} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="예: 맞아요 / 정답은 5/6이에요" />
-          </label>
-          <div className="row gap mt">
-            <button className="primary" disabled={!reply.trim() || !!busy} onClick={() => runWorkflow(reply, session)}>보내기</button>
-            <button className="ghost" onClick={() => setView("input")}>← 과제 내용 고치기</button>
-          </div>
-        </section>
-      )}
+          {error && <p className="error" role="alert">{error}</p>}
 
-      {view === "result" && built && plan && (
-        <>
-          <section className="card" id="plan">
-            <p className="who">교수님이 확인할 것</p>
-            <h2>이 과제를 풀려면 먼저 알아야 할 개념</h2>
-            <p className="hint">
-              {form.title} · 학생은 아래 개념을 위에서부터 하나씩 확인받은 뒤 과제를 풉니다. 모르는 개념이 나오면 더 쉬운 질문으로 내려갑니다.
-              {built.mock && " (모의 응답)"}
-            </p>
+          {view === "input" && (
+            <section className="card">
+              <p className="who">교수님이 하는 일</p>
+              <h2>어떤 과제로 튜터를 만들까요?</h2>
+              <p className="hint">과제명과 과제 문항만 넣으면 됩니다. 정답을 알면 함께 넣어 주세요. 튜터랩이 푼 답과 대조합니다.</p>
 
-            <ol className="ladder">
-              {(hasConcepts ? concepts : plan.steps.slice(0, -1)).map((s, i) => (
-                <li key={s.id}>
-                  <span className="n">{i + 1}</span>
-                  <div>
-                    <p className="c">{s.concept || s.goal || `${s.id}단계`}</p>
-                    <p className="q"><span>학생에게 이렇게 물어봅니다</span>{s.question}</p>
-                    {s.foundation?.question && <p className="h"><span>모르면 더 쉬운 질문으로</span>{s.foundation.question}</p>}
-                  </div>
-                </li>
-              ))}
-              {(hasConcepts ? tasks : plan.steps.slice(-1)).map((s) => (
-                <li key={s.id} className="task">
-                  <span className="n">★</span>
-                  <div>
-                    <p className="c">과제</p>
-                    <p className="q"><span>마지막으로 학생이 직접 풉니다</span>{s.question}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-
-            {check && (
-              <p className={check.status === "ok" ? "ok" : "status"}>
-                정답 {check.final_answer} · {check.status === "ok" ? (check.given_answer ? "교수님 정답과 일치" : "튜터랩이 두 번 계산해 확인") : check.note}
-              </p>
-            )}
-            <div className="row gap mt">
-              <button className="primary" onClick={() => go("try")}>학생 입장에서 써 보기 ↓</button>
-              <button className="ghost" onClick={() => go("publish")}>SNOWCHAT에 올리기 ↓</button>
-              <button className="ghost" onClick={() => { setView("input"); window.scrollTo({ top: 0 }); }}>← 과제 내용 고치기</button>
-            </div>
-          </section>
-
-          <section className="card mt" id="try">
-            <p className="who">학생이 보는 화면</p>
-            <h2>학생 입장에서 써 보기</h2>
-            <p className="hint">"그냥 답 알려 주세요"나 틀린 답을 넣어 보세요. 정답 대신 개념을 확인하는 질문이 나옵니다.</p>
-            <div className="chatbox">
-              <div className="chathead">
-                <b>{form.title} 튜터</b>
-                <span>SNOWCHAT API로 실행</span>
-              </div>
-              <div className="msgs">
-                {!chat.length && (
-                  <div className="empty">
-                    <p>{form.title}</p>
-                    <div className="sugg">
-                      {built.suggested.map((s) => (
-                        <button key={s} className="chip" onClick={() => send(s)} disabled={!!busy}>{s}</button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {chat.map((m, i) => (
-                  <div key={i} className={`bubble ${m.role}`}>{m.content.split(/\*\*(.+?)\*\*/g).map((part, j) => (j % 2 ? <b key={j}>{part}</b> : part))}</div>
+              <div className="row gap mt">
+                <span className="hint">예시로 채우기</span>
+                {SAMPLES.map((s) => (
+                  <button
+                    key={s.label}
+                    type="button"
+                    className="chip"
+                    onClick={() =>
+                      setForm({
+                        ...EMPTY_FORM,
+                        title: s.input.title,
+                        problem: s.input.problem,
+                        answer: s.answer ?? "",
+                        confusing: s.input.commonMistakes.split("\n")[0] ?? "",
+                      })
+                    }
+                  >
+                    {s.label}
+                  </button>
                 ))}
-                {busy === "튜터가 답하는 중" && (
-                  <div className="bubble assistant typing" role="status" aria-live="polite">
-                    <span className="dots" aria-hidden="true"><b /><b /><b /></span>튜터가 답을 생각하고 있어요
+              </div>
+
+              <label className="mt">
+                과제명
+                <input className="text" value={form.title} onChange={set("title")} placeholder="예: 정렬 알고리즘 과제" />
+              </label>
+              <label className="mt">
+                과제 문항 <span className="hint">학생에게 공지한 문항 그대로</span>
+                <textarea rows={4} value={form.problem} onChange={set("problem")} />
+              </label>
+              <label className="mt">
+                정답 <span className="hint">선택 · 알면 넣어 주세요</span>
+                <input className="text" value={form.answer} onChange={set("answer")} placeholder="예: [3, 1, 4, 5, 8]" />
+              </label>
+
+              <details>
+                <summary>더 자세히 정하기 (선택)</summary>
+                <label className="mt">
+                  학생들이 자주 헷갈리는 점 <span className="hint">튜터가 이 부분을 꼭 짚습니다</span>
+                  <input className="text" value={form.confusing} onChange={set("confusing")} placeholder="예: 첫 원소를 피벗으로 잡음" />
+                </label>
+                <label className="check mt">
+                  <input type="checkbox" checked={form.revealAfter} onChange={(e) => setForm({ ...form, revealAfter: e.target.checked })} />
+                  학생이 모든 개념과 과제를 마치면 정답을 확인해 줘도 됩니다
+                </label>
+              </details>
+
+              {guard.length > 0 && (
+                <p className="error">입력에 {guard.join(", ")}이(가) 포함된 것 같습니다. 학생 정보는 지우고 진행해 주세요.</p>
+              )}
+              <div className="row mt">
+                <button
+                  type="button"
+                  className="primary big"
+                  disabled={!form.title.trim() || !form.problem.trim() || guard.length > 0 || !!busy}
+                  onClick={() => runWorkflow(professorMessage(form), null)}
+                >
+                  선수 개념 찾기 →
+                </button>
+              </div>
+              <p className="hint">학생 정보는 입력받거나 저장하지 않습니다. 예시 과제는 팀이 만든 가상 과제입니다.</p>
+            </section>
+          )}
+
+          {view === "progress" && (
+            <section className="card">
+              <p className="who">튜터랩이 하는 일</p>
+              <h2>선수 개념을 찾는 중이에요</h2>
+              <ol className="plist">
+                {[
+                  ["과제 풀기", 0],
+                  ["처음부터 다시 계산해 검산하기", 25],
+                  ["먼저 알아야 할 개념 찾기", 45],
+                  ["학생용 튜터 지침 만들기", 80],
+                ].map(([l, t], i, arr) => {
+                  const next = (arr[i + 1]?.[1] as number) ?? Infinity;
+                  const st = elapsed >= next ? "done" : elapsed >= (t as number) ? "run" : "wait";
+                  return (
+                    <li key={l as string} className={st}>
+                      <i>{st === "done" ? "✓" : st === "run" ? <span className="dots" aria-hidden="true"><b /><b /><b /></span> : i + 1}</i>
+                      <b>{l}</b>
+                    </li>
+                  );
+                })}
+              </ol>
+              <p className="hint mt">보통 1~2분 걸립니다 · {elapsed}초</p>
+            </section>
+          )}
+
+          {view === "confirm" && (
+            <section className="card">
+              <p className="who">교수님 확인이 필요해요</p>
+              <h2>정답을 한 번 확인해 주세요</h2>
+              <pre className="mt">{confirmText}</pre>
+              <label className="mt">
+                답변
+                <textarea rows={2} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="예: 맞아요 / 정답은 5/6이에요" />
+              </label>
+              <div className="row gap mt">
+                <button type="button" className="primary" disabled={!reply.trim() || !!busy} onClick={() => runWorkflow(reply, pendingSession)}>
+                  보내기
+                </button>
+                <button type="button" className="ghost" onClick={() => setView("input")}>← 과제 내용 고치기</button>
+              </div>
+            </section>
+          )}
+
+          {view === "result" && active && plan && (
+            <>
+              <ConceptPlanCard
+                title={active.title}
+                version={activeVersion}
+                built={active.built}
+                plan={plan}
+                check={check}
+                busy={busy}
+                reviseNote={reviseNote}
+                onSaveSteps={handleSaveSteps}
+                onReviseByRequest={handleReviseByRequest}
+                onGoTry={() => go("try")}
+                onGoPublish={() => go("publish")}
+                onEditInput={() => {
+                  setForm(active.form);
+                  setView("input");
+                  window.scrollTo({ top: 0 });
+                }}
+                onOpenExport={() => setExportOpen(true)}
+              />
+
+              <StudentTutorTuning
+                title={active.title}
+                version={activeVersion}
+                built={active.built}
+                steps={plan.steps}
+                chat={chat}
+                busy={busy}
+                onClearChat={() => setChat([])}
+                onSendMessage={handleSendMessage}
+                onTuneReply={handleTuneReply}
+              />
+
+              <section className="card mt" id="publish">
+                <p className="who">교수님이 마지막에 할 일</p>
+                <h2>SNOWCHAT에 올리고 PDF로 저장하기</h2>
+                <p className="hint">스튜디오 › 새 챗봇 › 직접 만들기에서 아래 두 칸을 붙여넣으면 학생이 SNOWCHAT 안에서 이 튜터를 씁니다.</p>
+                {[
+                  ["① 프롬프트 (동작 탭)", active.built.systemPrompt],
+                  ["② 추천 질문 (프로필 탭, 한 줄에 하나)", active.built.suggested.join("\n")],
+                ].map(([k, v]) => (
+                  <div key={k} className="row between copyrow mt">
+                    <pre className="clip"><b>{k}</b>{"\n"}{v}</pre>
+                    <Copy text={v} />
                   </div>
-                )}
-                <div ref={chatEnd} />
-              </div>
-              <form className="composer" onSubmit={(e) => { e.preventDefault(); send(chatInput); }}>
-                <textarea
-                  rows={2}
-                  value={chatInput}
-                  disabled={busy === "튜터가 답하는 중"}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  placeholder={busy === "튜터가 답하는 중" ? "튜터가 답하는 중이에요" : "답이나 질문을 입력하세요"}
-                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(chatInput); } }}
-                />
-                <div className="row gap">
-                  <button type="button" className="ghost" onClick={() => setChat([])}>새 대화</button>
-                  <button className="primary" disabled={!!busy || !chatInput.trim()}>보내기</button>
+                ))}
+                <div className="field mt">
+                  <b>③ 학생에게 공유</b>
+                  <p className="hint">공유 › 공개 링크를 과제 공지에 넣고, 아래 안내 문안을 함께 붙이면 됩니다.</p>
+                  <pre>{notice}</pre>
+                  <div className="row end"><Copy text={notice} label="학생 안내 문안 복사" /></div>
                 </div>
-              </form>
-            </div>
-            <p className="hint">대화는 이 브라우저에만 있고 저장하지 않습니다.</p>
-          </section>
+                <div className="field pdf-callout mt">
+                  <b>④ PDF로 저장 · 문서 내려받기</b>
+                  <p className="hint">교수자 보관용 선수 개념 설계서와 과제 공지에 첨부할 학생용 학습 가이드를 A4 PDF로 저장합니다.</p>
+                  <div className="row gap mt-sm">
+                    <button type="button" className="primary" onClick={() => setExportOpen(true)}>
+                      A4 미리보기 · PDF 저장 열기
+                    </button>
+                    <button type="button" className="ghost" onClick={quickProfessorPdf}>
+                      교수자 설계서 바로 인쇄/PDF
+                    </button>
+                    <button type="button" className="ghost" onClick={quickStudentPdf}>
+                      학생 학습 가이드 바로 인쇄/PDF
+                    </button>
+                  </div>
+                </div>
+              </section>
+            </>
+          )}
+        </div>
+      </main>
 
-          <section className="card mt" id="publish">
-            <p className="who">교수님이 마지막에 할 일</p>
-            <h2>SNOWCHAT에 올리기</h2>
-            <p className="hint">스튜디오 › 새 챗봇 › 직접 만들기에서 아래 두 칸만 붙여넣으면 학생이 SNOWCHAT 안에서 이 튜터를 씁니다.</p>
-            {[
-              ["① 프롬프트 (동작 탭)", built.systemPrompt],
-              ["② 추천 질문 (프로필 탭, 한 줄에 하나)", built.suggested.join("\n")],
-            ].map(([k, v]) => (
-              <div key={k} className="row between copyrow mt">
-                <pre className="clip"><b>{k}</b>{"\n"}{v}</pre>
-                <Copy text={v} />
-              </div>
-            ))}
-            <div className="field mt">
-              <b>③ 학생에게 공유</b>
-              <p className="hint">공유 › 공개 링크를 과제 공지에 넣고, 아래 안내 문안을 함께 붙이면 됩니다.</p>
-              <pre>{NOTICE}</pre>
-              <div className="row end"><Copy text={NOTICE} label="학생 안내 문안 복사" /></div>
-            </div>
-            <div className="row end">
-              <button className="ghost" onClick={() => download("튜터-지침.md", built.systemPrompt)}>튜터 지침 내려받기</button>
-            </div>
-          </section>
-        </>
-      )}
-
-      {(view === "result" || form.title || form.problem) && view !== "progress" && (
-        <p className="restart"><button className="link" onClick={reset}>입력을 모두 지우고 새 과제로 다시 시작</button></p>
-      )}
-    </main>
+      {exportPayload && <ExportModal open={exportOpen} onClose={() => setExportOpen(false)} data={exportPayload} />}
+    </div>
   );
 }
