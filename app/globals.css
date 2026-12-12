@@ -273,3 +273,14 @@ label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
 .restart { margin: 24px 0 0; text-align: center; }
 .link { background: none; border: 0; padding: 4px; color: var(--muted); font-size: 13px; text-decoration: underline; }
 .link:hover { color: var(--ink); }
+
+/* v6 고도화: 보관함 사이드바 앱 쉘 + PDF 콜아웃 */
+.app-shell { display: flex; min-height: 100vh; align-items: flex-start; }
+.main-stage { flex: 1; min-width: 0; padding: 26px 28px 64px; }
+.stage-inner { max-width: 1040px; margin: 0 auto; }
+.mt-sm { margin-top: 8px; }
+.pdf-callout { background: linear-gradient(135deg, #f3f6ff 0%, #fbfcff 100%); border-color: #bac9ef; }
+@media (max-width: 860px) {
+  .app-shell { flex-direction: column; }
+  .main-stage { width: 100%; padding: 16px 16px 48px; }
+}
