@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import ConceptPlanCard from "@/components/ConceptPlanCard";
+import ClassReport from "@/components/ClassReport";
 import ExportModal from "@/components/ExportModal";
 import StudentTutorTuning, { type TunedMsg } from "@/components/StudentTutorTuning";
 import TutorSidebar from "@/components/TutorSidebar";
@@ -651,6 +652,8 @@ export default function Page() {
                   </div>
                 </div>
               </section>
+
+              <ClassReport key={active.id} title={active.title} steps={plan.steps} />
             </>
           )}
         </div>
