@@ -449,31 +449,46 @@ export default function Page() {
 
       <main className="main-stage">
         <div className="stage-inner">
-          <header className="top">
-            <div>
-              <h1>SNOW 튜터랩</h1>
-              <p className="sub">
-                교수님은 과제만 넣으세요. 튜터랩이 먼저 알아야 할 선수 개념을 찾고, 학생 체험·답변 튜닝과 PDF 저장까지 한 번에 마칩니다.
-              </p>
-            </div>
-            {view === "result" && exportPayload && (
-              <button type="button" className="primary" onClick={() => setExportOpen(true)}>
-                PDF 저장 · 내보내기
-              </button>
-            )}
-          </header>
+          {view !== "result" ? (
+            <>
+              <header className="top">
+                <div>
+                  <h1>SNOW 튜터랩</h1>
+                  <p className="sub">
+                    교수님은 과제만 넣으세요. 튜터랩이 먼저 알아야 할 선수 개념을 찾고, 학생 체험·답변 튜닝과 PDF 저장까지 한 번에 마칩니다.
+                  </p>
+                </div>
+              </header>
 
-          <ol className="where" aria-label="진행 상황">
-            {["과제 넣기", "선수 개념 찾기", "확인 · 체험 · PDF"].map((l, i) => {
-              const st = stage === i + 1 ? "on" : stage > i + 1 ? "done" : "";
-              return (
-                <li key={l} className={st} aria-current={st === "on" ? "step" : undefined}>
-                  <span className="dot">{st === "done" ? "✓" : i + 1}</span>
-                  <span className="lbl">{l}</span>
-                </li>
-              );
-            })}
-          </ol>
+              <ol className="where" aria-label="진행 상황">
+                {["과제 넣기", "선수 개념 찾기", "확인 · 체험 · PDF"].map((l, i) => {
+                  const st = stage === i + 1 ? "on" : stage > i + 1 ? "done" : "";
+                  return (
+                    <li key={l} className={st} aria-current={st === "on" ? "step" : undefined}>
+                      <span className="dot">{st === "done" ? "✓" : i + 1}</span>
+                      <span className="lbl">{l}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </>
+          ) : (
+            active && (
+              <header className="ws-head">
+                <div className="ws-head-title">
+                  <span className="ws-course">{active.courseName}</span>
+                  <h1>{active.title}</h1>
+                  <span className="ws-ver">{activeVersion}</span>
+                  {active.built.mock && <span className="ws-mock">모의 응답</span>}
+                </div>
+                {exportPayload && (
+                  <button type="button" className="primary" onClick={() => setExportOpen(true)}>
+                    PDF 저장 · 내보내기
+                  </button>
+                )}
+              </header>
+            )
+          )}
 
           {error && <p className="error" role="alert">{error}</p>}
 
