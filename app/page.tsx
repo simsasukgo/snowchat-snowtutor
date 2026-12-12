@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import ConceptPlanCard from "@/components/ConceptPlanCard";
 import ExportModal from "@/components/ExportModal";
 import StudentTutorTuning, { type TunedMsg } from "@/components/StudentTutorTuning";
@@ -106,7 +106,8 @@ export default function Page() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [elapsed, setElapsed] = useState(0);
-  const loaded = useRef(false);
+  // 보관함을 불러온 뒤에만 저장합니다. ref를 쓰면 같은 렌더에서 저장 effect가 빈 목록으로 덮어씁니다.
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     const lib = loadLibrary();
@@ -118,13 +119,13 @@ export default function Page() {
     } else {
       setView("input");
     }
-    loaded.current = true;
+    setHydrated(true);
   }, []);
 
   useEffect(() => {
-    if (!loaded.current) return;
+    if (!hydrated) return;
     saveLibrary(projects);
-  }, [projects]);
+  }, [projects, hydrated]);
 
   useEffect(() => {
     if (view !== "progress") return;
