@@ -84,6 +84,11 @@ function p4check(plan, sol, s) { // 구조·정답 유출 검사. 질이 좋은�
     if (x.kind === 'concept' && !x.concept) bad.push((i + 1) + '단계 개념 이름(concept) 없음');
     if (x.foundation && (!x.foundation.question || x.foundation.expected == null || x.foundation.expected === '')) bad.push((i + 1) + '단계 기초 질문(foundation)의 질문/기대 답 비어 있음');
     if (x.foundation && num && String(x.foundation.question || '').includes(e)) bad.push((i + 1) + '단계 기초 질문에 기대 답 노출');
+    if (x.foundation && x.foundation.expected != null && [e, ...finals].filter(Boolean).map(norm).includes(norm(x.foundation.expected))) bad.push((i + 1) + '단계 기초 질문의 답이 원래 답·최종 답과 같음');
+    // 계산하지 않은 식이 허용 답에 있으면 학생이 식만 내도 통과한다. 답 자체가 식인 경우와 "=결과"까지 쓴 표기는 뺀다.
+    const open = v => /[\d)]\s*(?:[×÷*+]|\s-\s)\s*\(?\s*\d/.test(String(v)) && !String(v).includes('=');
+    const lists = [[x.expected, x.accept], x.foundation ? [x.foundation.expected, x.foundation.accept] : []];
+    if (lists.some(([ex, acc]) => !open(ex) && (acc || []).some(open))) bad.push((i + 1) + '단계 허용 답에 계산하지 않은 식');
   });
   if (st.some(x => x.kind) && st.length && st[st.length - 1].kind !== 'task') bad.push('마지막 단계 kind가 task가 아님');
   if (st.length && !same(st[st.length - 1].expected, s.final_answer, s.kind)) bad.push('마지막 단계 기대 답이 최종 답과 다름: ' + st[st.length - 1].expected);
