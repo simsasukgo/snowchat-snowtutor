@@ -1,5 +1,6 @@
 // v6 선수 개념 튜터용 교수자 설계서 · 학생 학습 가이드 PDF 저장 및 파일 내려받기 유틸.
-import { V6_NOTICE, type Built, type Form, type V6ExportSections } from "./v6-types";
+import { SMALL_SAMPLE, type ClassReport, type StepStat } from "./report";
+import { V6_NOTICE, type Built, type Form, type PlanStep, type V6ExportSections } from "./v6-types";
 
 export type V6ExportPayload = {
   courseName: string;
@@ -350,4 +351,173 @@ ${built.suggested.join("\n")}
 [학생 공지 문안]
 ${built.notice?.trim() || V6_NOTICE}
 `;
+}
+
+// ---------- 막힌 개념 5분 복습지 (1쪽 학생 배부용 · 2쪽 교수자용 해설) ----------
+
+export type ReteachWorksheetPayload = {
+  title: string;
+  courseName?: string;
+  report: ClassReport;
+  steps: PlanStep[];
+};
+
+const RETEACH_CSS = `
+.rt-intro { font-size: 9.5pt; color: #444b5a; margin: 0 0 10px; }
+.rt-card { border: 1px solid #c8d4ef; border-radius: 8px; padding: 10px 14px 12px; margin: 0 0 12px; break-inside: avoid; page-break-inside: avoid; }
+.rt-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.rt-head h3 { margin: 0; color: #12389a; }
+.rt-rate { font-size: 9pt; font-weight: 700; color: #8a4b00; background: #fff4e0; border: 1px solid #f2d48a; border-radius: 999px; padding: 1px 9px; white-space: nowrap; }
+.rt-q { font-weight: 600; margin: 4px 0 8px; }
+.rt-q b { color: #12389a; margin-right: 4px; }
+.rt-found { border: 1px dashed #e0b44a; background: #fffbf0; border-radius: 6px; padding: 6px 10px; font-size: 9.5pt; margin: 6px 0; }
+.rt-caution { font-size: 9pt; color: #8a2a22; margin: 6px 0; }
+.rt-answer { height: 72px; border: 1px solid #d5dbe8; border-radius: 6px; margin-top: 8px; position: relative; background: repeating-linear-gradient(to bottom, transparent 0, transparent 23px, #eef1f6 23px, #eef1f6 24px); }
+.rt-answer span { position: absolute; top: 4px; left: 8px; font-size: 8pt; color: #9aa1b2; background: #fff; padding: 0 4px; }
+.rt-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 10px; }
+.rt-summary div { border: 1px solid #d5dbe8; border-radius: 6px; padding: 6px 10px; background: #f6f8fc; }
+.rt-summary b { display: block; font-size: 14pt; color: #12389a; line-height: 1.2; }
+.rt-summary span { font-size: 8.5pt; color: #5a6275; }
+.rt-hot { background: #fff4e0; }
+.rt-guide { border: 1px solid #d5dbe8; border-left: 4px solid #12389a; border-radius: 6px; padding: 8px 12px; margin: 0 0 10px; break-inside: avoid; page-break-inside: avoid; }
+.rt-guide h3 { margin-top: 2px; }
+.rt-guide dl { display: grid; grid-template-columns: 92px 1fr; gap: 3px 10px; margin: 4px 0 6px; font-size: 9.5pt; }
+.rt-guide dt { font-weight: 700; color: #2d3445; }
+.rt-guide dd { margin: 0; }
+.rt-tips { margin: 4px 0 0; font-size: 9.5pt; }
+`;
+
+// report.reteach가 있으면 그대로, 없으면 답한 학생이 있는 단계 중 막힘 비율 상위 2개를 쓴다.
+function reteachTargets(report: ClassReport): StepStat[] {
+  if (report.reteach.length) return report.reteach;
+  return report.steps
+    .filter((s) => s.attempted > 0)
+    .sort((a, b) => b.struggleRate - a.struggleRate || a.step - b.step)
+    .slice(0, 2);
+}
+
+const ratePct = (s: StepStat) => `${Math.round(s.struggleRate * 100)}%`;
+const stuckCount = (s: StepStat) => s.helped + s.failed;
+
+export function buildReteachWorksheetHtml(data: ReteachWorksheetPayload): string {
+  const { report, steps } = data;
+  const targets = reteachTargets(report);
+  const fromThreshold = report.reteach.length > 0;
+  const planOf = (s: StepStat): PlanStep | undefined => steps[s.step - 1];
+  const metaRows: [string, string][] = [
+    ["과제", data.title],
+    ...(data.courseName ? ([["과목", data.courseName]] as [string, string][]) : []),
+    ["작성 일시", nowKo()],
+  ];
+
+  // ----- 1쪽: 학생 배부용 (정답·기대 답 미포함) -----
+  const studentCards = targets.length
+    ? targets
+        .map((s, i) => {
+          const found = planOf(s)?.foundation?.question?.trim();
+          const wrongs = s.wrongAnswers.map((w) => w.answer).filter(Boolean);
+          return `<section class="rt-card">
+  <div class="rt-head">
+    <h3>${i + 1}. ${esc(s.concept)}</h3>
+    <span class="rt-rate">학급 막힘 비율 ${esc(ratePct(s))} (${esc(stuckCount(s))}/${esc(s.attempted)}명)</span>
+  </div>
+  <p class="rt-q"><b>Q.</b>${esc(s.question)}</p>
+  ${found ? `<div class="rt-found"><b>어렵다면 이 기초 질문부터 먼저 답해 보세요:</b> ${esc(found)}</div>` : ""}
+  ${wrongs.length ? `<p class="rt-caution">주의: 수업에서 자주 나온 오답 표현 — ${wrongs.map((w) => `“${esc(w)}”`).join(", ")}. 왜 맞지 않는지도 생각해 보세요.</p>` : ""}
+  <div class="rt-answer"><span>내 답과 이유</span></div>
+</section>`;
+        })
+        .join("\n")
+    : `<p class="note">아직 보강할 개념을 고를 풀이 기록이 없습니다.</p>`;
+
+  const page1 = `<header class="cover">
+  <div class="eyebrow">SNOW 튜터랩 · 다음 수업 5분 핵심 복습지</div>
+  <h1>${esc(data.title)} — 5분 핵심 복습</h1>
+  <dl class="meta">${metaRows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+</header>
+<p class="rt-intro">지난 과제에서 많은 학생이 막혔던 개념입니다. 교재나 노트를 보지 말고 5분 안에 스스로 답해 보세요. 정답은 수업에서 함께 확인합니다.</p>
+${studentCards}
+<footer class="doc-foot">이 복습지에는 이름·학번 등 개인정보를 적지 마세요. 점수와 무관한 학습 확인용입니다. · ${esc(data.courseName || "")} ${esc(data.title)}</footer>`;
+
+  // ----- 2쪽: 교수자용 5분 해설 가이드 -----
+  const targetSteps = new Set(targets.map((s) => s.step));
+  const tableRows = report.steps
+    .map(
+      (s) => `<tr class="${targetSteps.has(s.step) ? "rt-hot" : s.isTask ? "task-row" : ""}">
+  <td class="num">${s.isTask ? "★" : esc(s.step)}</td><td>${esc(s.concept)}</td>
+  <td class="num">${esc(s.attempted)}</td><td class="num">${esc(s.clean)}</td><td class="num">${esc(s.helped)}</td>
+  <td class="num">${esc(s.failed)}</td><td class="num">${esc(s.notReached)}</td>
+  <td class="num"><b>${s.attempted ? esc(ratePct(s)) : "-"}</b></td>
+</tr>`,
+    )
+    .join("");
+
+  const guides = targets
+    .map((s, i) => {
+      const plan = planOf(s);
+      const f = plan?.foundation;
+      const wrongs = s.wrongAnswers.length
+        ? s.wrongAnswers.map((w) => `“${esc(w.answer)}” ${esc(w.count)}명`).join(", ")
+        : "기록된 오답 없음";
+      const tips = [
+        f?.question?.trim()
+          ? `기초 질문(“${esc(f.question)}”)을 먼저 던져 1분 안에 손을 들게 하고, 답을 확인한 뒤 본 질문으로 올라갑니다.`
+          : `본 질문을 바로 던지기 전에 이 개념의 정의를 학생 말로 한 문장씩 말하게 합니다.`,
+        s.wrongAnswers.length
+          ? `가장 많이 나온 오답(“${esc(s.wrongAnswers[0].answer)}”)을 칠판에 적고, 어디서 어긋났는지 학생이 찾게 합니다.`
+          : `학생 두세 명의 답을 들어 보고 서로 다른 답을 비교하게 합니다.`,
+        `마지막 1분은 복습지 ${i + 1}번 답안 칸을 고쳐 쓰게 하고 기대 답과 맞춰 봅니다.`,
+      ];
+      return `<section class="rt-guide">
+  <h3>${i + 1}. ${esc(s.concept)} <span class="note">막힘 ${esc(ratePct(s))} · 답한 ${esc(s.attempted)}명 중 ${esc(stuckCount(s))}명 (도움받고 통과 ${esc(s.helped)} · 미통과 ${esc(s.failed)})</span></h3>
+  <dl>
+    <dt>핵심 질문</dt><dd>${esc(s.question)}</dd>
+    <dt>기대 답</dt><dd>${esc(plan?.expected || "-")}</dd>
+    ${f?.question?.trim() ? `<dt>기초 질문</dt><dd>${esc(f.question)}</dd><dt>기초 기대 답</dt><dd>${esc(f.expected || "-")}</dd>` : ""}
+    <dt>자주 나온 오답</dt><dd>${wrongs}</dd>
+  </dl>
+  <b class="note">5분 수업 진행 팁</b>
+  <ol class="rt-tips">${tips.map((t) => `<li>${t}</li>`).join("")}</ol>
+</section>`;
+    })
+    .join("\n");
+
+  const page2 = `<section class="page-break">
+<header class="cover">
+  <div class="eyebrow">SNOW 튜터랩 · 교수자용 5분 해설 가이드 (학생 배부 금지)</div>
+  <h1>${esc(data.title)} — 보강 수업 가이드</h1>
+</header>
+<h2>학급 전체 요약</h2>
+<div class="rt-summary">
+  <div><b>${esc(report.students)}건</b><span>풀이 기록</span></div>
+  <div><b>${esc(report.unfinished)}건</b><span>끝까지 가지 못한 기록</span></div>
+  <div><b>${esc(targets.length)}개</b><span>보강 개념${fromThreshold ? " (막힘 40% 이상)" : " (막힘 비율 상위)"}</span></div>
+</div>
+${report.students < SMALL_SAMPLE ? `<div class="warn">풀이 기록이 ${esc(report.students)}건으로 적어 비율이 크게 흔들릴 수 있습니다. 참고용으로만 보세요.</div>` : ""}
+${report.unknownRows ? `<p class="note">이 튜터의 단계 수를 벗어난 행 ${esc(report.unknownRows)}개는 집계에서 뺐습니다.</p>` : ""}
+<table>
+  <thead><tr><th class="num">단계</th><th>개념</th><th class="num">답한 학생</th><th class="num">도움 없이 통과</th><th class="num">도움받고 통과</th><th class="num">미통과</th><th class="num">미도달</th><th class="num">막힘 비율</th></tr></thead>
+  <tbody>${tableRows}</tbody>
+</table>
+<p class="note">막힘 = 힌트나 기초 질문을 썼거나 통과하지 못한 경우. 색칠한 행이 복습지에 들어간 개념입니다.</p>
+<h2>개념별 5분 해설</h2>
+${guides || `<p class="note">보강할 개념이 없습니다.</p>`}
+<footer class="doc-foot">풀이 기록은 튜터가 작성한 참고 자료이며 채점 자료로 사용하지 않습니다. · SNOW 튜터랩 · ${esc(nowKo())}</footer>
+</section>`;
+
+  return `<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(`${data.title} 5분 핵심 복습지`)}</title>
+<style>${PRINT_CSS}${RETEACH_CSS}</style>
+</head>
+<body>
+<main class="doc">
+${page1}
+${page2}
+</main>
+</body>
+</html>`;
 }
