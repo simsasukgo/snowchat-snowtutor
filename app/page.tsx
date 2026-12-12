@@ -8,7 +8,7 @@ import StudentTutorTuning, { type TunedMsg } from "@/components/StudentTutorTuni
 import TutorSidebar from "@/components/TutorSidebar";
 import { checkGuardrail } from "@/lib/guardrail";
 import { SAMPLES } from "@/lib/samples";
-import type { Msg } from "@/lib/types";
+import type { Material, Msg } from "@/lib/types";
 import { buildProfessorDesignHtml, buildStudentGuideHtml, openPrintHtml, type V6ExportPayload } from "@/lib/v6-export";
 import {
   createProject,
@@ -104,6 +104,8 @@ export default function Page() {
   const [chat, setChat] = useState<TunedMsg[]>([]);
   const [reviseNote, setReviseNote] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
+  const [uploadedFile, setUploadedFile] = useState<{ name: string; pages: number; chars: number } | null>(null);
+  const [dragOver, setDragOver] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [elapsed, setElapsed] = useState(0);
@@ -203,10 +205,69 @@ export default function Page() {
     }
   }
 
+  // 과제 안내 파일(PDF·TXT·MD) 업로드 → /api/parse로 텍스트 추출 후 과제명·문항 자동 채우기
+  async function uploadAssignmentFile(files: FileList | null, retried = false) {
+    if (!files?.length) return;
+    setBusy("파일에서 문항을 읽는 중");
+    setError("");
+    try {
+      const fd = new FormData();
+      [...files].forEach((f) => fd.append("files", f));
+      const res = await fetch("/api/parse", {
+        method: "POST",
+        headers: { "x-access-code": accessCode() },
+        body: fd,
+      });
+      if (res.status === 401 && !retried) {
+        const input = window.prompt("접속 코드를 입력해 주세요.");
+        if (input) {
+          try {
+            localStorage.setItem("tutorlab-code", input.trim());
+          } catch {}
+          setBusy("");
+          return uploadAssignmentFile(files, true);
+        }
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `파일 읽기 실패 (${res.status})`);
+      const mats = (data.materials ?? []) as Material[];
+      const skipped = (data.skipped ?? []) as string[];
+      if (!mats.length) {
+        throw new Error(
+          skipped.length
+            ? `파일을 읽지 못했습니다: ${skipped.join(", ")}`
+            : "파일에서 글자를 찾지 못했습니다. 스캔본이면 글자가 있는 PDF·TXT·MD로 올려 주세요.",
+        );
+      }
+      const text = mats.map((m) => m.pages.join("\n")).join("\n\n").trim();
+      const first = mats[0];
+      const totalPages = mats.reduce((sum, m) => sum + m.pages.length, 0);
+      const totalChars = mats.reduce((sum, m) => sum + m.chars, 0);
+      setForm((prev) => ({
+        ...prev,
+        title: prev.title.trim() || first.name,
+        problem: text.slice(0, 6000),
+      }));
+      setUploadedFile({
+        name: mats.length > 1 ? `${first.name} 외 ${mats.length - 1}개` : first.name,
+        pages: totalPages,
+        chars: totalChars,
+      });
+      if (skipped.length) {
+        setError(`일부 파일은 건너뛰었습니다: ${skipped.join(", ")}`);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "파일을 읽지 못했습니다.");
+    } finally {
+      setBusy("");
+    }
+  }
+
   // 2. 보관함 조작
   const handleCreateNew = () => {
     setForm(EMPTY_FORM);
     setPendingSession(null);
+    setUploadedFile(null);
     setError("");
     setReviseNote("");
     setView("input");
@@ -483,20 +544,65 @@ export default function Page() {
                     key={s.label}
                     type="button"
                     className="chip"
-                    onClick={() =>
+                    onClick={() => {
+                      setUploadedFile(null);
                       setForm({
                         ...EMPTY_FORM,
                         title: s.input.title,
                         problem: s.input.problem,
                         answer: s.answer ?? "",
                         confusing: s.input.commonMistakes.split("\n")[0] ?? "",
-                      })
-                    }
+                      });
+                    }}
                   >
                     {s.label}
                   </button>
                 ))}
               </div>
+
+              <div
+                className={`upload-drop mt${dragOver ? " over" : ""}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOver(true);
+                }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOver(false);
+                  uploadAssignmentFile(e.dataTransfer.files);
+                }}
+              >
+                <div>
+                  <b>과제 안내 파일로 자동 채우기</b>
+                  <p className="hint" style={{ margin: "2px 0 0" }}>
+                    PDF · TXT · MD 파일을 끌어다 놓거나 고르면 과제명과 문항이 자동으로 채워집니다. 파일은 서버에 저장하지 않습니다.
+                  </p>
+                </div>
+                <label className="chip strong" style={{ cursor: "pointer", margin: 0 }}>
+                  {busy === "파일에서 문항을 읽는 중" ? "읽는 중…" : "파일 고르기 (.pdf · .txt · .md)"}
+                  <input
+                    type="file"
+                    accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
+                    hidden
+                    disabled={!!busy}
+                    onChange={(e) => {
+                      uploadAssignmentFile(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              </div>
+              {uploadedFile && (
+                <div className="upload-meta">
+                  <span>
+                    불러온 파일: <b>{uploadedFile.name}</b> ({uploadedFile.pages}쪽 · {uploadedFile.chars.toLocaleString()}자)
+                  </span>
+                  <button type="button" className="link" onClick={() => setUploadedFile(null)}>
+                    표시 닫기
+                  </button>
+                </div>
+              )}
 
               <label className="mt">
                 과제명
