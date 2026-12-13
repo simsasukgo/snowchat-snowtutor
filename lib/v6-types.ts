@@ -6,6 +6,8 @@ export type Form = {
   answer: string;
   confusing: string;
   revealAfter: boolean;
+  course: string; // 과목명 (선택)
+  scope: string; // 수업에서 다룬 내용 (선택). 선수 개념의 범위와 용어를 정하는 데 씁니다.
 };
 
 export const EMPTY_FORM: Form = {
@@ -14,6 +16,8 @@ export const EMPTY_FORM: Form = {
   answer: "",
   confusing: "",
   revealAfter: false,
+  course: "",
+  scope: "",
 };
 
 export const V6_NOTICE =

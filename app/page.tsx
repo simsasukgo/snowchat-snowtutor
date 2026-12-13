@@ -8,7 +8,7 @@ import StudentTutorTuning, { type TunedMsg } from "@/components/StudentTutorTuni
 import TutorSidebar from "@/components/TutorSidebar";
 import { checkGuardrail } from "@/lib/guardrail";
 import { SAMPLES } from "@/lib/samples";
-import type { Msg } from "@/lib/types";
+import type { Material, Msg } from "@/lib/types";
 import type { StepStat } from "@/lib/report";
 import { buildProfessorDesignHtml, buildStudentGuideHtml, openPrintHtml, type V6ExportPayload } from "@/lib/v6-export";
 import {
@@ -33,6 +33,7 @@ import {
 
 // 교수자 입력 → workflow/(풀이 · 검산 · 선수 개념 단계 · 튜터 지침) → 학생 체험·튜닝 → SNOWCHAT 올리기 · PDF 저장
 type View = "input" | "progress" | "confirm" | "result";
+type ResultTab = "plan" | "try" | "publish" | "report";
 
 const accessCode = () => {
   try {
@@ -83,6 +84,7 @@ function Copy({ text, label = "복사" }: { text: string; label?: string }) {
 const professorMessage = (f: Form) =>
   [
     `${f.title.trim()}.`,
+    f.course?.trim() && `과목명은 ${f.course.trim()}.`,
     "답은 주지 말고, 이 과제를 풀기 위해 먼저 알아야 할 개념부터 하나씩 확인하게 해 줘.",
     f.confusing.trim() && `학생들이 헷갈리는 점: ${f.confusing.trim()}`,
     f.revealAfter && "다 풀면 정답 알려줘도 돼.",
@@ -98,6 +100,7 @@ export default function Page() {
   const [projects, setProjects] = useState<V6TutorProject[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [view, setView] = useState<View>("input");
+  const [resultTab, setResultTab] = useState<ResultTab>("plan");
   const [form, setForm] = useState<Form>(EMPTY_FORM);
   const [pendingSession, setPendingSession] = useState<unknown>(null);
   const [confirmText, setConfirmText] = useState("");
@@ -105,6 +108,8 @@ export default function Page() {
   const [chat, setChat] = useState<TunedMsg[]>([]);
   const [reviseNote, setReviseNote] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
+  const [uploadedFile, setUploadedFile] = useState<{ name: string; pages: number; chars: number } | null>(null);
+  const [dragOver, setDragOver] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [elapsed, setElapsed] = useState(0);
@@ -157,11 +162,14 @@ export default function Page() {
   );
 
   const guard = useMemo(
-    () => checkGuardrail([form.title, form.problem, form.answer, form.confusing].join("\n")),
+    () => checkGuardrail([form.title, form.course, form.scope, form.problem, form.answer, form.confusing].join("\n")),
     [form],
   );
   const set = (k: keyof Form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
-  const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const goTab = (next: ResultTab) => {
+    setResultTab(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   // 1. 워크플로우 실행 (새 튜터 생성 or 정답 확인 이어가기)
   async function runWorkflow(message: string, prevSession: unknown, overrideForm?: Form) {
@@ -171,7 +179,11 @@ export default function Page() {
     setReviseNote("");
     setView("progress");
     try {
-      const r = await post<WfRes>("/api/workflow", { message, session: prevSession });
+      const r = await post<WfRes>("/api/workflow", {
+        message,
+        session: prevSession,
+        classScope: prevSession ? undefined : activeForm.scope,
+      });
       setPendingSession(r.session);
       if (r.outcome === "bundle" || r.outcome === "revised") {
         const nextBuilt: Built = {
@@ -179,7 +191,9 @@ export default function Page() {
           checks: r.checks,
           systemPrompt: r.systemPrompt,
           suggested: r.suggested,
-          course: typeof r.course === "string" ? r.course : (r.course?.name || activeForm.title),
+          course: typeof r.course === "string"
+            ? (r.course || activeForm.course.trim() || activeForm.title)
+            : (r.course?.name || activeForm.course.trim() || activeForm.title),
           mock: r.mock,
           extraRules: [],
           notice: V6_NOTICE,
@@ -188,6 +202,7 @@ export default function Page() {
         setProjects((prev) => upsertProject(prev, created));
         setActiveId(created.id);
         setChat([]);
+        setResultTab("plan");
         setView("result");
         window.scrollTo({ top: 0 });
       } else if (r.outcome === "confirm" || r.outcome === "asked") {
@@ -205,10 +220,69 @@ export default function Page() {
     }
   }
 
+  // 과제 안내 파일(PDF·TXT·MD) 업로드 → /api/parse로 텍스트 추출 후 과제명·문항 자동 채우기
+  async function uploadAssignmentFile(files: FileList | null, retried = false) {
+    if (!files?.length) return;
+    setBusy("파일에서 문항을 읽는 중");
+    setError("");
+    try {
+      const fd = new FormData();
+      [...files].forEach((f) => fd.append("files", f));
+      const res = await fetch("/api/parse", {
+        method: "POST",
+        headers: { "x-access-code": accessCode() },
+        body: fd,
+      });
+      if (res.status === 401 && !retried) {
+        const input = window.prompt("접속 코드를 입력해 주세요.");
+        if (input) {
+          try {
+            localStorage.setItem("tutorlab-code", input.trim());
+          } catch {}
+          setBusy("");
+          return uploadAssignmentFile(files, true);
+        }
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `파일 읽기 실패 (${res.status})`);
+      const mats = (data.materials ?? []) as Material[];
+      const skipped = (data.skipped ?? []) as string[];
+      if (!mats.length) {
+        throw new Error(
+          skipped.length
+            ? `파일을 읽지 못했습니다: ${skipped.join(", ")}`
+            : "파일에서 글자를 찾지 못했습니다. 스캔본이면 글자가 있는 PDF·TXT·MD로 올려 주세요.",
+        );
+      }
+      const text = mats.map((m) => m.pages.join("\n")).join("\n\n").trim();
+      const first = mats[0];
+      const totalPages = mats.reduce((sum, m) => sum + m.pages.length, 0);
+      const totalChars = mats.reduce((sum, m) => sum + m.chars, 0);
+      setForm((prev) => ({
+        ...prev,
+        title: prev.title.trim() || first.name,
+        problem: text.slice(0, 6000),
+      }));
+      setUploadedFile({
+        name: mats.length > 1 ? `${first.name} 외 ${mats.length - 1}개` : first.name,
+        pages: totalPages,
+        chars: totalChars,
+      });
+      if (skipped.length) {
+        setError(`일부 파일은 건너뛰었습니다: ${skipped.join(", ")}`);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "파일을 읽지 못했습니다.");
+    } finally {
+      setBusy("");
+    }
+  }
+
   // 2. 보관함 조작
   const handleCreateNew = () => {
     setForm(EMPTY_FORM);
     setPendingSession(null);
+    setUploadedFile(null);
     setError("");
     setReviseNote("");
     setView("input");
@@ -223,6 +297,7 @@ export default function Page() {
     setChat([]);
     setReviseNote("");
     setError("");
+    setResultTab("plan");
     setView("result");
     window.scrollTo({ top: 0 });
   };
@@ -421,6 +496,8 @@ export default function Page() {
       .join(" / ");
     const followupForm: Form = {
       title: `${active.title} — 보강 튜터 (${focusConcepts})`,
+      course: active.form.course || "",
+      scope: active.form.scope || "",
       problem: [
         `[${active.title}] 수업 뒤 학급 보강 문제입니다.`,
         `핵심 보강 개념: ${focusConcepts}`,
@@ -468,31 +545,46 @@ export default function Page() {
 
       <main className="main-stage">
         <div className="stage-inner">
-          <header className="top">
-            <div>
-              <h1>SNOW 튜터랩</h1>
-              <p className="sub">
-                교수님은 과제만 넣으세요. 튜터랩이 먼저 알아야 할 선수 개념을 찾고, 학생 체험·답변 튜닝과 PDF 저장까지 한 번에 마칩니다.
-              </p>
-            </div>
-            {view === "result" && exportPayload && (
-              <button type="button" className="primary" onClick={() => setExportOpen(true)}>
-                PDF 저장 · 내보내기
-              </button>
-            )}
-          </header>
+          {view !== "result" ? (
+            <>
+              <header className="top">
+                <div>
+                  <h1>SNOW 튜터랩</h1>
+                  <p className="sub">
+                    교수님은 과제만 넣으세요. 튜터랩이 먼저 알아야 할 선수 개념을 찾고, 학생 체험·답변 튜닝과 PDF 저장까지 한 번에 마칩니다.
+                  </p>
+                </div>
+              </header>
 
-          <ol className="where" aria-label="진행 상황">
-            {["과제 넣기", "선수 개념 찾기", "확인 · 체험 · PDF"].map((l, i) => {
-              const st = stage === i + 1 ? "on" : stage > i + 1 ? "done" : "";
-              return (
-                <li key={l} className={st} aria-current={st === "on" ? "step" : undefined}>
-                  <span className="dot">{st === "done" ? "✓" : i + 1}</span>
-                  <span className="lbl">{l}</span>
-                </li>
-              );
-            })}
-          </ol>
+              <ol className="where" aria-label="진행 상황">
+                {["과제 넣기", "선수 개념 찾기", "확인 · 체험 · PDF"].map((l, i) => {
+                  const st = stage === i + 1 ? "on" : stage > i + 1 ? "done" : "";
+                  return (
+                    <li key={l} className={st} aria-current={st === "on" ? "step" : undefined}>
+                      <span className="dot">{st === "done" ? "✓" : i + 1}</span>
+                      <span className="lbl">{l}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </>
+          ) : (
+            active && (
+              <header className="ws-head">
+                <div className="ws-head-title">
+                  <span className="ws-course">{active.courseName}</span>
+                  <h1>{active.title}</h1>
+                  <span className="ws-ver">{activeVersion}</span>
+                  {active.built.mock && <span className="ws-mock">모의 응답</span>}
+                </div>
+                {exportPayload && (
+                  <button type="button" className="primary" onClick={() => setExportOpen(true)}>
+                    PDF 저장 · 내보내기
+                  </button>
+                )}
+              </header>
+            )
+          )}
 
           {error && <p className="error" role="alert">{error}</p>}
 
@@ -509,24 +601,77 @@ export default function Page() {
                     key={s.label}
                     type="button"
                     className="chip"
-                    onClick={() =>
+                    onClick={() => {
+                      setUploadedFile(null);
                       setForm({
                         ...EMPTY_FORM,
                         title: s.input.title,
                         problem: s.input.problem,
                         answer: s.answer ?? "",
                         confusing: s.input.commonMistakes.split("\n")[0] ?? "",
-                      })
-                    }
+                      });
+                    }}
                   >
                     {s.label}
                   </button>
                 ))}
               </div>
 
+              <div
+                className={`upload-drop mt${dragOver ? " over" : ""}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOver(true);
+                }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOver(false);
+                  uploadAssignmentFile(e.dataTransfer.files);
+                }}
+              >
+                <div>
+                  <b>과제 안내 파일로 자동 채우기</b>
+                  <p className="hint" style={{ margin: "2px 0 0" }}>
+                    PDF · TXT · MD 파일을 끌어다 놓거나 고르면 과제명과 문항이 자동으로 채워집니다. 파일은 서버에 저장하지 않습니다.
+                  </p>
+                </div>
+                <label className="chip strong" style={{ cursor: "pointer", margin: 0 }}>
+                  {busy === "파일에서 문항을 읽는 중" ? "읽는 중…" : "파일 고르기 (.pdf · .txt · .md)"}
+                  <input
+                    type="file"
+                    accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
+                    hidden
+                    disabled={!!busy}
+                    onChange={(e) => {
+                      uploadAssignmentFile(e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              </div>
+              {uploadedFile && (
+                <div className="upload-meta">
+                  <span>
+                    불러온 파일: <b>{uploadedFile.name}</b> ({uploadedFile.pages}쪽 · {uploadedFile.chars.toLocaleString()}자)
+                  </span>
+                  <button type="button" className="link" onClick={() => setUploadedFile(null)}>
+                    표시 닫기
+                  </button>
+                </div>
+              )}
+
               <label className="mt">
                 과제명
                 <input className="text" value={form.title} onChange={set("title")} placeholder="예: 정렬 알고리즘 과제" />
+              </label>
+              <label className="mt">
+                과목명 <span className="hint">선택</span>
+                <input className="text" value={form.course} onChange={set("course")} placeholder="예: 알고리즘" />
+              </label>
+              <label className="mt">
+                수업에서 다룬 내용 <span className="hint">선택 · 선수 개념을 이 범위와 용어에 맞춥니다</span>
+                <textarea rows={2} value={form.scope} onChange={set("scope")} placeholder="예: 3주차 분할 정복, 4주차 퀵소트(로무토 분할)까지 배움. 시간 복잡도는 아직 안 배움" />
               </label>
               <label className="mt">
                 과제 문항 <span className="hint">학생에게 공지한 문항 그대로</span>
@@ -611,82 +756,114 @@ export default function Page() {
 
           {view === "result" && active && plan && (
             <>
-              <ConceptPlanCard
-                title={active.title}
-                version={activeVersion}
-                built={active.built}
-                plan={plan}
-                check={check}
-                busy={busy}
-                reviseNote={reviseNote}
-                onSaveSteps={handleSaveSteps}
-                onReviseByRequest={handleReviseByRequest}
-                onGoTry={() => go("try")}
-                onGoPublish={() => go("publish")}
-                onEditInput={() => {
-                  setForm(active.form);
-                  setView("input");
-                  window.scrollTo({ top: 0 });
-                }}
-                onOpenExport={() => setExportOpen(true)}
-              />
-
-              <StudentTutorTuning
-                title={active.title}
-                version={activeVersion}
-                built={active.built}
-                steps={plan.steps}
-                chat={chat}
-                busy={busy}
-                onClearChat={() => setChat([])}
-                onSendMessage={handleSendMessage}
-                onTuneReply={handleTuneReply}
-              />
-
-              <section className="card mt" id="publish">
-                <p className="who">교수님이 마지막에 할 일</p>
-                <h2>SNOWCHAT에 올리고 PDF로 저장하기</h2>
-                <p className="hint">스튜디오 › 새 챗봇 › 직접 만들기에서 아래 두 칸을 붙여넣으면 학생이 SNOWCHAT 안에서 이 튜터를 씁니다.</p>
-                {[
-                  ["① 프롬프트 (동작 탭)", active.built.systemPrompt],
-                  ["② 추천 질문 (프로필 탭, 한 줄에 하나)", active.built.suggested.join("\n")],
-                ].map(([k, v]) => (
-                  <div key={k} className="row between copyrow mt">
-                    <pre className="clip"><b>{k}</b>{"\n"}{v}</pre>
-                    <Copy text={v} />
-                  </div>
+              <nav className="workspace-tabs" role="tablist" aria-label="튜터 작업 단계">
+                {(
+                  [
+                    ["plan", "1. 선수 개념 설계", `${plan.steps.length}단계`],
+                    ["try", "2. 학생 체험 · 튜닝", chat.length ? `${Math.ceil(chat.length / 2)}턴` : "미리보기"],
+                    ["publish", "3. SNOWCHAT 배포 · PDF", "복사·저장"],
+                    ["report", "4. 수업 뒤 학급 분석", "이해도"],
+                  ] as [ResultTab, string, string][]
+                ).map(([k, label, meta]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="tab"
+                    aria-selected={resultTab === k}
+                    className={resultTab === k ? "on" : ""}
+                    onClick={() => setResultTab(k)}
+                  >
+                    <span>{label}</span>
+                    <small>{meta}</small>
+                  </button>
                 ))}
-                <div className="field mt">
-                  <b>③ 학생에게 공유</b>
-                  <p className="hint">공유 › 공개 링크를 과제 공지에 넣고, 아래 안내 문안을 함께 붙이면 됩니다.</p>
-                  <pre>{notice}</pre>
-                  <div className="row end"><Copy text={notice} label="학생 안내 문안 복사" /></div>
-                </div>
-                <div className="field pdf-callout mt">
-                  <b>④ PDF로 저장 · 문서 내려받기</b>
-                  <p className="hint">교수자 보관용 선수 개념 설계서와 과제 공지에 첨부할 학생용 학습 가이드를 A4 PDF로 저장합니다.</p>
-                  <div className="row gap mt-sm">
-                    <button type="button" className="primary" onClick={() => setExportOpen(true)}>
-                      A4 미리보기 · PDF 저장 열기
-                    </button>
-                    <button type="button" className="ghost" onClick={quickProfessorPdf}>
-                      교수자 설계서 바로 인쇄/PDF
-                    </button>
-                    <button type="button" className="ghost" onClick={quickStudentPdf}>
-                      학생 학습 가이드 바로 인쇄/PDF
-                    </button>
-                  </div>
-                </div>
-              </section>
+              </nav>
 
-              <ClassReport
-                key={active.id}
-                title={active.title}
-                courseName={active.courseName}
-                steps={plan.steps}
-                busy={busy}
-                onCreateFollowupTutor={handleCreateFollowupTutor}
-              />
+              {resultTab === "plan" && (
+                <ConceptPlanCard
+                  title={active.title}
+                  version={activeVersion}
+                  built={active.built}
+                  plan={plan}
+                  check={check}
+                  scope={active.form.scope}
+                  busy={busy}
+                  reviseNote={reviseNote}
+                  onSaveSteps={handleSaveSteps}
+                  onReviseByRequest={handleReviseByRequest}
+                  onGoTry={() => goTab("try")}
+                  onGoPublish={() => goTab("publish")}
+                  onEditInput={() => {
+                    setForm(active.form);
+                    setView("input");
+                    window.scrollTo({ top: 0 });
+                  }}
+                  onOpenExport={() => setExportOpen(true)}
+                />
+              )}
+
+              {resultTab === "try" && (
+                <StudentTutorTuning
+                  title={active.title}
+                  version={activeVersion}
+                  built={active.built}
+                  steps={plan.steps}
+                  chat={chat}
+                  busy={busy}
+                  onClearChat={() => setChat([])}
+                  onSendMessage={handleSendMessage}
+                  onTuneReply={handleTuneReply}
+                />
+              )}
+
+              {resultTab === "publish" && (
+                <section className="card" id="publish">
+                  <p className="who">교수님이 마지막에 할 일</p>
+                  <h2>SNOWCHAT에 올리고 PDF로 저장하기</h2>
+                  <p className="hint">스튜디오 › 새 챗봇 › 직접 만들기에서 아래 두 칸을 붙여넣으면 학생이 SNOWCHAT 안에서 이 튜터를 씁니다.</p>
+                  {[
+                    ["① 프롬프트 (동작 탭)", active.built.systemPrompt],
+                    ["② 추천 질문 (프로필 탭, 한 줄에 하나)", active.built.suggested.join("\n")],
+                  ].map(([k, v]) => (
+                    <div key={k} className="row between copyrow mt">
+                      <pre className="clip"><b>{k}</b>{"\n"}{v}</pre>
+                      <Copy text={v} />
+                    </div>
+                  ))}
+                  <div className="field mt">
+                    <b>③ 학생에게 공유</b>
+                    <p className="hint">공유 › 공개 링크를 과제 공지에 넣고, 아래 안내 문안을 함께 붙이면 됩니다.</p>
+                    <pre>{notice}</pre>
+                    <div className="row end"><Copy text={notice} label="학생 안내 문안 복사" /></div>
+                  </div>
+                  <div className="field pdf-callout mt">
+                    <b>④ PDF로 저장 · 문서 내려받기</b>
+                    <p className="hint">교수자 보관용 선수 개념 설계서와 과제 공지에 첨부할 학생용 학습 가이드를 A4 PDF로 저장합니다.</p>
+                    <div className="row gap mt-sm">
+                      <button type="button" className="primary" onClick={() => setExportOpen(true)}>
+                        A4 미리보기 · PDF 저장 열기
+                      </button>
+                      <button type="button" className="ghost" onClick={quickProfessorPdf}>
+                        교수자 설계서 바로 인쇄/PDF
+                      </button>
+                      <button type="button" className="ghost" onClick={quickStudentPdf}>
+                        학생 학습 가이드 바로 인쇄/PDF
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              <div hidden={resultTab !== "report"}>
+                <ClassReport
+                  key={active.id}
+                  title={active.title}
+                  courseName={active.courseName}
+                  steps={plan.steps}
+                  busy={busy}
+                  onCreateFollowupTutor={handleCreateFollowupTutor}
+                />
+              </div>
             </>
           )}
         </div>

@@ -276,11 +276,28 @@ label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
 
 /* v6 고도화: 보관함 사이드바 앱 쉘 + PDF 콜아웃 */
 .app-shell { display: flex; min-height: 100vh; align-items: flex-start; }
-.main-stage { flex: 1; min-width: 0; padding: 26px 28px 64px; }
+.main-stage { flex: 1; min-width: 0; padding: 20px 28px 48px; }
 .stage-inner { max-width: 1040px; margin: 0 auto; }
+.ws-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.ws-head-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.ws-head-title h1 { font-size: 21px; color: var(--ink); margin: 0; }
+.ws-course { font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); }
+.ws-ver { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: #eef1f6; color: var(--ink); }
+.ws-mock { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--skip-soft); color: var(--skip); }
 .mt-sm { margin-top: 8px; }
 .pdf-callout { background: linear-gradient(135deg, #f3f6ff 0%, #fbfcff 100%); border-color: #bac9ef; }
+.workspace-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 0 14px; padding: 5px; background: #e9edf6; border-radius: 12px; }
+.workspace-tabs button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; border: 0; border-radius: 9px; background: transparent; padding: 9px 12px; text-align: left; color: var(--muted); font-size: 13.5px; font-weight: 600; transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
+.workspace-tabs button small { font-size: 11.5px; font-weight: 500; opacity: 0.85; }
+.workspace-tabs button:hover { color: var(--ink); }
+.workspace-tabs button.on { background: #fff; color: var(--brand); box-shadow: 0 1px 4px rgba(20, 33, 61, 0.1); }
+.workspace-tabs button.on small { color: var(--brand); }
+[hidden] { display: none !important; }
+.upload-drop { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border: 1.5px dashed #c4cfe4; border-radius: 12px; background: #f8faff; transition: border-color 0.15s, background 0.15s; }
+.upload-drop.over { border-color: var(--brand); background: var(--brand-soft); }
+.upload-meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: var(--pass-soft); color: var(--pass); font-size: 13px; }
 @media (max-width: 860px) {
+  .workspace-tabs { grid-template-columns: repeat(2, 1fr); }
   .app-shell { flex-direction: column; }
   .main-stage { width: 100%; padding: 16px 16px 48px; }
 }
