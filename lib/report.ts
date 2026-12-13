@@ -174,3 +174,84 @@ ${rows}
 막힘 = 힌트나 기초 질문을 썼거나 통과하지 못한 경우입니다. 풀이 기록은 튜터가 적은 것이라 채점 자료로 쓰지 않습니다.
 `;
 }
+
+// ---------- 시연용 가상 학급 풀이 기록 ----------
+// 실제 학생 데이터가 아닙니다. 이름·학번 없이 "가상 학생 NN"으로만 적고, Math.random 없이 인덱스로 분포를 정합니다.
+
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+const cellText = (s: string, max = 48) => {
+  const t = s.replace(/\|/g, "/").replace(/\s+/g, " ").trim();
+  return t.length > max ? `${t.slice(0, max - 1)}…` : t;
+};
+
+// 기대 답과 다른, 그럴듯한 오답을 고릅니다. 교수자가 적은 흔한 오답을 먼저 씁니다.
+function plausibleWrong(s: PlanStep, variant: number): string {
+  const mistakes = (s.common_mistakes ?? []).map((m) => m.wrong?.trim()).filter((w): w is string => !!w);
+  if (mistakes.length) return cellText(mistakes[variant % mistakes.length]);
+  const expected = (s.expected ?? "").trim();
+  const num = expected.match(/^-?\d+(?:\.\d+)?$/) ? Number(expected) : NaN;
+  if (Number.isFinite(num)) return String(variant % 2 ? num - 1 : num + 1);
+  const parts = expected.split(/\s*(?:→|->|,)\s*/).filter(Boolean);
+  if (parts.length > 1) return cellText(parts.slice().reverse().join(" → "));
+  return variant % 2 ? "핵심 조건을 빠뜨린 답" : "개념을 반대로 적은 답";
+}
+
+// 단계마다 학생 순서를 섞는 결정론적 백분위(0~1). count와 서로소인 곱수를 써서 각 단계에서 정확한 비율이 나오게 합니다.
+function percentile(student: number, stepIndex: number, count: number): number {
+  let m = 7;
+  while (gcd(m, count) !== 1) m++;
+  return ((student * m + stepIndex * 5 + 3) % count) / count;
+}
+
+export function generateSampleClassRecords(steps: PlanStep[], count = 20): string {
+  const n = Math.max(1, Math.floor(count));
+  if (!steps.length) return "";
+  const conceptIdx = steps.map((s, i) => (s.kind === "task" ? -1 : i)).filter((i) => i >= 0);
+  const taskIdx = steps.findIndex((s) => s.kind === "task");
+  // 개념 단계 표시가 없는 옛 형식이면 마지막 단계를 과제로 봅니다.
+  const concepts = conceptIdx.length && taskIdx >= 0 ? conceptIdx : steps.length > 1 ? steps.map((_, i) => i).slice(0, -1) : [0];
+  const isTask = (i: number) => (taskIdx >= 0 ? steps[i].kind === "task" : steps.length > 1 && i === steps.length - 1);
+
+  // 막힘이 몰리는 핵심 선수 개념: 두 번째 개념(없으면 첫 개념)과 과제 직전 개념. 앞쪽이 중도 포기가 나는 단계입니다.
+  const hot = [...new Set([concepts[1] ?? concepts[0], concepts[concepts.length - 1]])].sort((a, b) => a - b);
+  const stopAt = hot[0];
+  const stopRate = n >= 10 ? 3 / 20 : 0; // 20명 기준 3명
+
+  const answerOf = (s: PlanStep) => cellText(s.expected?.trim() || "정답");
+  const header = "| 단계 | 학생 답 | 판정(통과/미통과/건너뜀) | 쓴 힌트 수 |\n|---|---|---|---|";
+  const blocks: string[] = [];
+
+  for (let k = 0; k < n; k++) {
+    const rows: string[] = [];
+    let stopped = false;
+    steps.forEach((s, i) => {
+      const no = i + 1;
+      if (stopped) {
+        rows.push(`| ${no} | - | 미통과 | 0 |`);
+        return;
+      }
+      const p = percentile(k, i, n);
+      const right = answerOf(s);
+      const wrong = plausibleWrong(s, k + i);
+      if (hot.includes(i)) {
+        if (p < stopRate && i === stopAt) {
+          rows.push(`| ${no} | ${wrong} | 미통과 | 2 |`);
+          stopped = true;
+        } else if (p < 0.3) rows.push(`| ${no} | ${wrong} → ${right} | 통과 | ${p < stopRate ? 2 : 1} |`);
+        else if (p < 0.45) rows.push(`| ${no} | ${right} (기초 질문 거침) | 통과 | 1 |`);
+        else if (p < 0.6) rows.push(`| ${no} | ${right} | 통과 | 2 |`);
+        else rows.push(`| ${no} | ${right} | 통과 | 0 |`);
+      } else if (isTask(i)) {
+        if (p < 0.15) rows.push(`| ${no} | ${wrong} → ${right} | 통과 | 1 |`);
+        else if (p < 0.25) rows.push(`| ${no} | ${right} | 통과 | 1 |`);
+        else rows.push(`| ${no} | ${right} | 통과 | 0 |`);
+      } else {
+        if (p < 0.1) rows.push(`| ${no} | ${wrong} → ${right} | 통과 | 1 |`);
+        else if (p < 0.2) rows.push(`| ${no} | ${right} | 통과 | 1 |`);
+        else rows.push(`| ${no} | ${right} | 통과 | 0 |`);
+      }
+    });
+    blocks.push(`가상 학생 ${String(k + 1).padStart(2, "0")}\n${header}\n${rows.join("\n")}`);
+  }
+  return blocks.join("\n\n");
+}

@@ -9,6 +9,7 @@ import TutorSidebar from "@/components/TutorSidebar";
 import { checkGuardrail } from "@/lib/guardrail";
 import { SAMPLES } from "@/lib/samples";
 import type { Material, Msg } from "@/lib/types";
+import type { StepStat } from "@/lib/report";
 import { buildProfessorDesignHtml, buildStudentGuideHtml, openPrintHtml, type V6ExportPayload } from "@/lib/v6-export";
 import {
   createProject,
@@ -171,7 +172,8 @@ export default function Page() {
   };
 
   // 1. 워크플로우 실행 (새 튜터 생성 or 정답 확인 이어가기)
-  async function runWorkflow(message: string, prevSession: unknown) {
+  async function runWorkflow(message: string, prevSession: unknown, overrideForm?: Form) {
+    const activeForm = overrideForm ?? form;
     setBusy("만드는 중");
     setError("");
     setReviseNote("");
@@ -180,7 +182,7 @@ export default function Page() {
       const r = await post<WfRes>("/api/workflow", {
         message,
         session: prevSession,
-        classScope: prevSession ? undefined : form.scope,
+        classScope: prevSession ? undefined : activeForm.scope,
       });
       setPendingSession(r.session);
       if (r.outcome === "bundle" || r.outcome === "revised") {
@@ -190,13 +192,13 @@ export default function Page() {
           systemPrompt: r.systemPrompt,
           suggested: r.suggested,
           course: typeof r.course === "string"
-            ? (r.course || form.course.trim() || form.title)
-            : (r.course?.name || form.course.trim() || form.title),
+            ? (r.course || activeForm.course.trim() || activeForm.title)
+            : (r.course?.name || activeForm.course.trim() || activeForm.title),
           mock: r.mock,
           extraRules: [],
           notice: V6_NOTICE,
         };
-        const created = createProject({ form, built: nextBuilt, session: r.session, note: "선수 개념 생성" });
+        const created = createProject({ form: activeForm, built: nextBuilt, session: r.session, note: overrideForm ? "학급 막힘 보강 튜터" : "선수 개념 생성" });
         setProjects((prev) => upsertProject(prev, created));
         setActiveId(created.id);
         setChat([]);
@@ -482,6 +484,32 @@ export default function Page() {
     } finally {
       setBusy("");
     }
+  };
+
+  // 7. 수업 뒤 보고서에서 막힌 개념으로 5분 보강 미니 튜터 즉시 생성
+  const handleCreateFollowupTutor = async (targets: StepStat[]) => {
+    if (!active || !targets.length || busy) return;
+    const focusConcepts = targets.map((t) => t.concept).join(", ");
+    const wrongSummary = targets
+      .flatMap((t) => t.wrongAnswers.map((w) => `${t.concept}: "${w.answer}"`))
+      .slice(0, 4)
+      .join(" / ");
+    const followupForm: Form = {
+      title: `${active.title} — 보강 튜터 (${focusConcepts})`,
+      course: active.form.course || "",
+      scope: active.form.scope || "",
+      problem: [
+        `[${active.title}] 수업 뒤 학급 보강 문제입니다.`,
+        `핵심 보강 개념: ${focusConcepts}`,
+        ...targets.map((t, i) => `${i + 1}) ${t.concept}: ${t.question}`),
+        `원래 과제: ${active.form.problem}`,
+      ].join("\n"),
+      answer: active.form.answer,
+      confusing: wrongSummary || active.form.confusing,
+      revealAfter: active.form.revealAfter,
+    };
+    setForm(followupForm);
+    await runWorkflow(professorMessage(followupForm), null, followupForm);
   };
 
   const quickProfessorPdf = () => {
@@ -827,7 +855,14 @@ export default function Page() {
               )}
 
               <div hidden={resultTab !== "report"}>
-                <ClassReport key={active.id} title={active.title} steps={plan.steps} />
+                <ClassReport
+                  key={active.id}
+                  title={active.title}
+                  courseName={active.courseName}
+                  steps={plan.steps}
+                  busy={busy}
+                  onCreateFollowupTutor={handleCreateFollowupTutor}
+                />
               </div>
             </>
           )}
