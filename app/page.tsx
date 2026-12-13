@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import ConceptPlanCard from "@/components/ConceptPlanCard";
 import ClassReport from "@/components/ClassReport";
 import ExportModal from "@/components/ExportModal";
+import MaterialUploadBox from "@/components/MaterialUploadBox";
 import StudentTutorTuning, { type TunedMsg } from "@/components/StudentTutorTuning";
 import TutorSidebar from "@/components/TutorSidebar";
 import { checkGuardrail } from "@/lib/guardrail";
@@ -183,6 +184,7 @@ export default function Page() {
         message,
         session: prevSession,
         classScope: prevSession ? undefined : activeForm.scope,
+        materials: prevSession ? undefined : (activeForm.materials ?? []),
       });
       setPendingSession(r.session);
       if (r.outcome === "bundle" || r.outcome === "revised") {
@@ -197,6 +199,7 @@ export default function Page() {
           mock: r.mock,
           extraRules: [],
           notice: V6_NOTICE,
+          sourceAudit: r.sourceAudit ?? null,
         };
         const created = createProject({ form: activeForm, built: nextBuilt, session: r.session, note: overrideForm ? "학급 막힘 보강 튜터" : "선수 개념 생성" });
         setProjects((prev) => upsertProject(prev, created));
@@ -375,6 +378,7 @@ export default function Page() {
     let nextChecks = target.built.checks;
     let nextSession = target.session;
     let basePrompt = target.built.systemPrompt;
+    let nextSourceAudit = target.built.sourceAudit ?? null;
 
     // 기존 workflow 세션이 있으면 P6 수정 노드를 호출해 단계표·지침을 함께 갱신한다.
     if (target.session) {
@@ -385,6 +389,7 @@ export default function Page() {
           nextChecks = wfRes.checks.length ? wfRes.checks : nextChecks;
           nextSession = wfRes.session;
           if (wfRes.systemPrompt) basePrompt = wfRes.systemPrompt;
+          if (wfRes.sourceAudit !== undefined) nextSourceAudit = wfRes.sourceAudit ?? nextSourceAudit;
         }
       } catch {
         // 세션 수정이 불가능한 경우 보완 규칙 재조립으로 안전하게 이어간다.
@@ -409,6 +414,7 @@ export default function Page() {
       checks: nextChecks,
       extraRules: nextRules,
       systemPrompt: reassembled.systemPrompt,
+      sourceAudit: nextSourceAudit,
     };
     const updated = pushVersionSnapshot(target, nextBuilt, `${notePrefix}: ${feedback}`, reassembled.session);
     setProjects((prev) => upsertProject(prev, updated));
@@ -440,7 +446,7 @@ export default function Page() {
       const apiMsgs: Msg[] = nextChat.map(({ role, content }) => ({ role, content }));
       const { answer } = await post<{ answer: string }>("/api/llm", {
         step: "tutor",
-        payload: { systemPrompt: active.built.systemPrompt, messages: apiMsgs, materials: [], referenceSolution: "" },
+        payload: { systemPrompt: active.built.systemPrompt, messages: apiMsgs, materials: active.form.materials ?? [], referenceSolution: "" },
       });
       setChat([...nextChat, { role: "assistant", content: answer }]);
     } catch (e) {
@@ -469,7 +475,7 @@ export default function Page() {
         contextBefore.length > 0 ? contextBefore : [{ role: "user", content: studentMessage }];
       const { answer } = await post<{ answer: string }>("/api/llm", {
         step: "tutor",
-        payload: { systemPrompt: updated.built.systemPrompt, messages: messagesForRetry, materials: [], referenceSolution: "" },
+        payload: { systemPrompt: updated.built.systemPrompt, messages: messagesForRetry, materials: updated.form.materials ?? [], referenceSolution: "" },
       });
       setChat((prev) =>
         prev.map((m, idx) =>
@@ -498,6 +504,7 @@ export default function Page() {
       title: `${active.title} — 보강 튜터 (${focusConcepts})`,
       course: active.form.course || "",
       scope: active.form.scope || "",
+      materials: active.form.materials ?? [],
       problem: [
         `[${active.title}] 수업 뒤 학급 보강 문제입니다.`,
         `핵심 보강 개념: ${focusConcepts}`,
@@ -673,6 +680,14 @@ export default function Page() {
                 수업에서 다룬 내용 <span className="hint">선택 · 선수 개념을 이 범위와 용어에 맞춥니다</span>
                 <textarea rows={2} value={form.scope} onChange={set("scope")} placeholder="예: 3주차 분할 정복, 4주차 퀵소트(로무토 분할)까지 배움. 시간 복잡도는 아직 안 배움" />
               </label>
+              <div className="mt">
+                <MaterialUploadBox
+                  materials={form.materials ?? []}
+                  onChange={(materials) => setForm({ ...form, materials })}
+                  sampleHint={`${form.title} ${form.problem}`}
+                  disabled={!!busy}
+                />
+              </div>
               <label className="mt">
                 과제 문항 <span className="hint">학생에게 공지한 문항 그대로</span>
                 <textarea rows={4} value={form.problem} onChange={set("problem")} />

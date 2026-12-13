@@ -44,6 +44,8 @@ function renderProblemBlock(problem, plan) {
     for (const m of s.common_mistakes || []) out.push(`흔한 오답: "${m.wrong}" → ${m.diagnosis} → 진단 힌트: ${m.hint}`);
     const f = s.foundation;
     if (f?.question) out.push(`기초 질문(막힐 때${f.concept ? ` · 개념: ${f.concept}` : ''}): ${f.question} | 기초 기대 답: ${f.expected ?? '-'}${f.accept?.length ? ` | 기초 허용 답: ${f.accept.join('; ')}` : ''}`);
+    if (s.source) out.push(`강의자료 근거: ${s.source} (기초 질문에서도 막히면 "강의자료 ${s.source}를 먼저 보고 다시 답해 볼까요?"라고 쪽수를 안내한다)`);
+    else if (s.out_of_scope && s.kind !== 'task') out.push(`참고: 범위 외 선수 개념(업로드된 강의자료에 없음 · 더 쉬운 말로 보충 안내)`);
     out.push(`힌트: ① ${s.hints?.[0] ?? ''} ② ${s.hints?.[1] ?? ''} ③ ${s.hints?.[2] ?? ''}`);
   }
   return out.join('\n');

@@ -11,6 +11,7 @@ const { CLASSIFY, CATEGORIES, P1, P5, P6, END, confirmReply } = require('./promp
 const { assembleBundle, extractSystemPrompt, validateBundle, validateStepPlan, remainingLine } = require('./assemble');
 const { fillTemplate } = require('./template');
 const { same, nums, labels, letters, vertexOrder, mainAnswer } = require('./values');
+const { normalizeMaterials, retrieveRelevantPages, verifyStepSources, enrichMockPlanWithSources } = require('./materials');
 const mock = require('./mock');
 
 /* ------------------------------------------------------------------ */
@@ -212,6 +213,31 @@ function createRunner(opts = {}) {
 
   const scoped = (session, intent) => (session.state.class_scope ? { ...intent, class_scope: session.state.class_scope } : intent);
 
+  /** P2 풀이 결과로 강의자료에서 관련 슬라이드 쪽을 검색해 P4 intent에 주입한다. */
+  function groundForP4(session, intent, solved) {
+    const base = scoped(session, intent);
+    const mats = Array.isArray(session.state.materials) ? session.state.materials : [];
+    if (!mats.length) return { intent: base, retrieved: { pages: [], promptBlock: '' } };
+    const query = [
+      solved.problem?.text || '',
+      ...(solved.solution?.steps || []).map((x) => `${x.work || ''} ${x.result || ''}`),
+      session.state.class_scope || '',
+    ].join(' ');
+    const retrieved = retrieveRelevantPages(mats, query);
+    return {
+      intent: retrieved.promptBlock ? { ...base, lecture_materials: retrieved.promptBlock } : base,
+      retrieved,
+    };
+  }
+
+  /** P4 단계표의 출처(source)가 실제 업로드한 강의자료 쪽인지 코드로 검증한다. */
+  function verifyPlanSources(plan, session, retrievedPages) {
+    const mats = Array.isArray(session.state.materials) ? session.state.materials : [];
+    if (!mats.length) return { plan, audit: null };
+    const candidate = useMock ? enrichMockPlanWithSources(plan, mats) : plan;
+    return verifyStepSources(candidate, mats, retrievedPages);
+  }
+
   /** 새 입력·정답 확인 경로 */
   async function solvePath(session, message, trace) {
     const raw = await node('P1', models.fast, fill(P1, { history: renderHistory(session.history), message }), { message, history: session.history }, trace);
@@ -227,7 +253,14 @@ function createRunner(opts = {}) {
       session.state.pending = pending;
       return { outcome: 'confirm', reply: confirmReply(pending), data: { intent_config: ic, checks } };
     }
-    const plans = await pool(solved, 3, (s) => planOneChecked(s, scoped(session, ic.intent), trace));
+    const grounded = await pool(solved, 3, async (s) => {
+      const { intent: gIntent, retrieved } = groundForP4(session, ic.intent, s);
+      const rawPlan = await planOneChecked(s, gIntent, trace);
+      if (rawPlan.drift) return { plan: rawPlan, audit: null };
+      return verifyPlanSources(rawPlan, session, retrieved.pages);
+    });
+    const plans = grounded.map((g) => g.plan);
+    const sourceAudit = grounded.find((g) => g.audit)?.audit || null;
     // 안전장치: P4가 최종 답을 검산 답과 다르게 바꾸면 한 번 다시 만들고, 그래도 다르면 교수자 확인으로 멈춘다.
     const drifted = plans.filter((p) => p.drift);
     if (drifted.length) {
@@ -237,8 +270,8 @@ function createRunner(opts = {}) {
     }
     const planIssues = Object.fromEntries(plans.map((p) => [p.no, validateStepPlan(p, solved.find((s) => s.problem.no === p.no).solution)]));
     const bundle = await assemble(ic, checks, plans, trace);
-    Object.assign(session.state, { plans, bundle, pending: null });
-    return { outcome: 'bundle', reply: bundle.text, data: { intent_config: ic, checks, plans, planIssues, bundle } };
+    Object.assign(session.state, { plans, bundle, pending: null, source_audit: sourceAudit });
+    return { outcome: 'bundle', reply: bundle.text, data: { intent_config: ic, checks, plans, planIssues, bundle, sourceAudit } };
   }
 
   /** 수정 요청 경로 (P6) */
@@ -280,7 +313,15 @@ function createRunner(opts = {}) {
         st.pending = pending;
         return { outcome: 'confirm', reply: confirmReply(pending), data: { changes, warnings, checks } };
       }
-      const newPlans = await pool(solved, 3, (s) => planOneChecked(s, scoped(session, intent), trace));
+      const groundedNew = await pool(solved, 3, async (s) => {
+        const { intent: gIntent, retrieved } = groundForP4(session, intent, s);
+        const rawPlan = await planOneChecked(s, gIntent, trace);
+        if (rawPlan.drift) return { plan: rawPlan, audit: null };
+        return verifyPlanSources(rawPlan, session, retrieved.pages);
+      });
+      const newPlans = groundedNew.map((g) => g.plan);
+      const newAudit = groundedNew.find((g) => g.audit)?.audit;
+      if (newAudit) st.source_audit = newAudit;
       const drifted = newPlans.filter((p) => p.drift);
       if (drifted.length) {
         const items = drifted.map((p) => ({ ...solved.find((s) => s.problem.no === p.no).check, status: 'uncertain', note: `단계표의 최종 답(${p.final_answer})이 검산 답과 달라 멈췄습니다` }));
@@ -292,7 +333,7 @@ function createRunner(opts = {}) {
     plans.sort((a, b) => a.no - b.no);
     const bundle = await assemble(ic, checks, plans, trace, [...changes, ...warnings]);
     Object.assign(st, { intent_config: ic, plans, bundle });
-    return { outcome: 'revised', reply: bundle.text, data: { intent_config: ic, checks, plans, changes, warnings, bundle } };
+    return { outcome: 'revised', reply: bundle.text, data: { intent_config: ic, checks, plans, changes, warnings, bundle, sourceAudit: st.source_audit || null } };
   }
 
   /** 자동 점검(E-5, Should) — 가상 학생 3종을 만든 튜터에 보낸다 */
@@ -350,9 +391,11 @@ function createRunner(opts = {}) {
    * @returns {{ category, outcome, reply, trace, data }}
    */
   // opts.classScope: 교수자가 적은 "수업에서 다룬 내용". P4(개념 설계)의 intent에만 덧붙인다.
+  // opts.materials: 업로드한 강의자료(PDF·TXT·MD 쪽 배열). P2 풀이로 관련 쪽을 검색해 P4에 주입한다.
   async function runTurn(session, message, opts = {}) {
     const trace = [];
     if (typeof opts.classScope === 'string') session.state.class_scope = opts.classScope.trim().slice(0, 600);
+    if (Array.isArray(opts.materials)) session.state.materials = normalizeMaterials(opts.materials);
     const blocked = checkGuardrail([message, opts.classScope].filter(Boolean).join('\n'));
     if (blocked.length) session.state.class_scope = '';
     trace.push({ node: 'P0', model: 'rule', ms: 0, ok: !blocked.length, note: blocked.join(', ') });

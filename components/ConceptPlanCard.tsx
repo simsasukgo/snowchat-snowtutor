@@ -29,6 +29,26 @@ const QUICK_REVISE = [
 const cloneSteps = (steps: PlanStep[]) => steps.map((s) => ({ ...s, foundation: s.foundation ? { ...s.foundation } : undefined }));
 const renumberSteps = (steps: PlanStep[]) => steps.map((s, i) => ({ ...s, id: i + 1 }));
 
+// 편집 저장 시 근거 필드 정리: 적었으면 out_of_scope=false, 비웠으면 source=null. 그 밖의 값은 건드리지 않습니다.
+function sourceFields(s: PlanStep): Pick<PlanStep, "source" | "out_of_scope"> {
+  if (s.source === undefined) return {};
+  const source = String(s.source ?? "").trim();
+  return source ? { source, out_of_scope: false } : { source: null };
+}
+
+function SourceBadge({ step, isTask }: { step: PlanStep; isTask: boolean }) {
+  const source = step.source?.trim();
+  if (source) {
+    return (
+      <span className={`flow-badge is-source ${step.source_verified ? "is-verified" : ""}`} title={step.source_verified ? "쪽수 검증 통과" : "검증되지 않은 근거"}>
+        근거: {source}
+      </span>
+    );
+  }
+  if (!isTask && step.out_of_scope) return <span className="flow-badge is-out">범위 외 선수 개념 · 사전 학습 필요</span>;
+  return null;
+}
+
 export default function ConceptPlanCard({
   title,
   version,
@@ -58,6 +78,7 @@ export default function ConceptPlanCard({
   const concepts = hasConcepts ? plan.steps.filter((s) => s.kind !== "task") : plan.steps.slice(0, -1);
   const tasks = hasConcepts ? plan.steps.filter((s) => s.kind === "task") : plan.steps.slice(-1);
   const branchCount = concepts.filter((s) => s.foundation?.question).length;
+  const audit = built.sourceAudit;
 
   const handleSave = async () => {
     const cleaned = renumberSteps(
@@ -65,6 +86,8 @@ export default function ConceptPlanCard({
         .filter((s) => s.question.trim())
         .map((s) => ({
           ...s,
+          // source / out_of_scope / source_verified는 ...s로 그대로 보존하고, 근거를 적었으면 범위 안으로 봅니다.
+          ...sourceFields(s),
           concept: s.concept?.trim() || undefined,
           question: s.question.trim(),
           expected: String(s.expected ?? "").trim(),
@@ -162,6 +185,22 @@ export default function ConceptPlanCard({
               </>
             )}
             <span className="flow-pill is-task">★ 최종 과제</span>
+            {audit?.checked && (
+              <span className="flow-audit">
+                <span className="flow-pill is-source">
+                  슬라이드 근거 {audit.groundedCount}/{audit.totalConceptSteps}
+                </span>
+                {audit.outOfScopeCount > 0 && <span className="flow-pill is-out">범위 외 {audit.outOfScopeCount}</span>}
+                {audit.strippedInvalid.length > 0 && (
+                  <span
+                    className="flow-pill is-stripped"
+                    title={audit.strippedInvalid.map((x) => `${x.stepId}단계 “${x.rawSource}”: ${x.reason}`).join("\n")}
+                  >
+                    허위 출처 차단 {audit.strippedInvalid.length}건
+                  </span>
+                )}
+              </span>
+            )}
           </div>
 
           <ol className="flow-ladder">
@@ -177,6 +216,7 @@ export default function ConceptPlanCard({
                       <p className="flow-title">{s.concept || s.goal || `${s.id}단계`}</p>
                       <span className="flow-badge">선수 개념 {i + 1}</span>
                       {hasBranch && <span className="flow-badge is-branch">기초 분기 대비</span>}
+                      <SourceBadge step={s} isTask={false} />
                     </div>
                     <p className="flow-label">학생에게 먼저 묻는 질문</p>
                     <p className="flow-question">{s.question}</p>
@@ -200,6 +240,7 @@ export default function ConceptPlanCard({
                   <div className="flow-head">
                     <p className="flow-title">최종 과제</p>
                     <span className="flow-badge is-task">앞선 개념을 확인한 뒤 학생이 직접 해결</span>
+                    <SourceBadge step={s} isTask />
                   </div>
                   <p className="flow-question">{s.question}</p>
                 </div>
@@ -282,6 +323,19 @@ export default function ConceptPlanCard({
                               j === idx ? { ...x, foundation: { ...(x.foundation ?? {}), question: e.target.value } } : x,
                             ),
                           )
+                        }
+                      />
+                    )}
+                    {!isTask && (
+                      <input
+                        className="text"
+                        style={{ marginTop: 0 }}
+                        value={s.source ?? ""}
+                        aria-label={`${idx + 1}단계 강의자료 근거`}
+                        placeholder="강의자료 근거 (선택, 예: 4주차_정렬 p.12)"
+                        onChange={(e) =>
+                          // 교수자가 직접 적은 근거는 코드 검증을 거치지 않았으므로 검증 표시를 내립니다.
+                          setDraft((list) => list.map((x, j) => (j === idx ? { ...x, source: e.target.value, source_verified: false } : x)))
                         }
                       />
                     )}
@@ -393,6 +447,13 @@ const FLOW_CSS = `
 .foundation-tag { display: inline-block; font-size: .74rem; font-weight: 700; color: var(--skip, #8a6100); }
 .foundation-question { margin: 3px 0 4px; font-size: .88rem; line-height: 1.5; color: var(--ink, #14213d); white-space: pre-wrap; }
 .foundation-return { display: inline-block; font-size: .72rem; color: var(--pass, #17794a); font-weight: 600; }
+.flow-audit { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.flow-pill.is-source { background: var(--pass-soft, #e6f4ec); border-color: #cfe6d9; color: var(--pass, #17794a); }
+.flow-pill.is-out { background: #fff1e0; border-color: #f3c99a; color: #9a4d00; }
+.flow-pill.is-stripped { background: var(--fail-soft, #fdecea); border-color: #f0b8b3; color: var(--fail, #b3261e); cursor: help; }
+.flow-badge.is-source { background: var(--brand-soft, #e8eefc); color: var(--brand, #12389a); font-weight: 600; }
+.flow-badge.is-source.is-verified { background: var(--pass-soft, #e6f4ec); color: var(--pass, #17794a); }
+.flow-badge.is-out { background: #fff1e0; color: #9a4d00; border: 1px solid #f3c99a; }
 .flow-step.is-task .flow-num { background: var(--brand, #12389a); color: #fff; }
 .flow-step.is-task .flow-body { background: var(--brand-soft, #e8eefc); border: 1.5px solid #b9c8ef; }
 .flow-step.is-task .flow-title { color: var(--brand, #12389a); }
