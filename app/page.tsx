@@ -170,7 +170,11 @@ export default function Page() {
     setReviseNote("");
     setView("progress");
     try {
-      const r = await post<WfRes>("/api/workflow", { message, session: prevSession });
+      const r = await post<WfRes>("/api/workflow", {
+        message,
+        session: prevSession,
+        classScope: prevSession ? undefined : form.scope,
+      });
       setPendingSession(r.session);
       if (r.outcome === "bundle" || r.outcome === "revised") {
         const nextBuilt: Built = {
@@ -178,7 +182,9 @@ export default function Page() {
           checks: r.checks,
           systemPrompt: r.systemPrompt,
           suggested: r.suggested,
-          course: typeof r.course === "string" ? r.course : (r.course?.name || form.title),
+          course: typeof r.course === "string"
+            ? (r.course || form.course.trim() || form.title)
+            : (r.course?.name || form.course.trim() || form.title),
           mock: r.mock,
           extraRules: [],
           notice: V6_NOTICE,
