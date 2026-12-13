@@ -53,11 +53,11 @@ export async function POST(req: Request) {
       });
     }
 
-    const { message, session } = body;
+    const { message, session, classScope } = body;
     if (!message || typeof message !== "string") return NextResponse.json({ error: "과제 내용이 비어 있습니다." }, { status: 400 });
     const r = runner.createRunner({});
     const s = session && session.history && session.state ? session : runner.createSession();
-    const res = await r.runTurn(s, message);
+    const res = await r.runTurn(s, message, { classScope });
     const ic = res.data?.intent_config;
     return NextResponse.json({
       outcome: res.outcome,
