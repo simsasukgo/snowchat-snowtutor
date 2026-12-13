@@ -35,7 +35,8 @@ export async function POST(req: Request) {
         continue;
       }
       const chars = pages.reduce((n, p) => n + p.length, 0);
-      if (chars < 50) {
+      const minChars = /\.pdf$/i.test(file.name) ? 15 : 5;
+      if (chars < minChars) {
         skipped.push(`${file.name}(글자를 읽지 못함 — 이미지로 된 자료일 수 있음)`);
         continue;
       }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Msg } from "@/lib/types";
 import type { Built, PlanStep } from "@/lib/v6-types";
 
@@ -30,6 +30,44 @@ const QUICK_FEEDBACK = [
 
 const bold = (text: string) => text.split(/\*\*(.+?)\*\*/g).map((part, j) => (j % 2 ? <b key={j}>{part}</b> : part));
 
+const isRow = (line: string) => /^\s*\|.*\|\s*$/.test(line);
+const rowCells = (line: string) => line.trim().slice(1, -1).split("|").map((c) => c.trim());
+
+// 튜터의 풀이 기록은 마크다운 표로 옵니다. 표 부분만 표로 그리고, 복사는 원문 그대로 합니다(교수 보고서에 붙여 넣기용).
+function renderReply(text: string) {
+  const lines = text.split("\n");
+  const out: ReactNode[] = [];
+  let buffer: string[] = [];
+  const flush = () => {
+    if (buffer.length) out.push(<span key={out.length}>{bold(buffer.join("\n"))}</span>);
+    buffer = [];
+  };
+  for (let i = 0; i < lines.length; i++) {
+    if (!(isRow(lines[i]) && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] ?? ""))) {
+      buffer.push(lines[i]);
+      continue;
+    }
+    flush();
+    const start = i;
+    const head = rowCells(lines[i]);
+    const rows: string[][] = [];
+    for (i += 2; i < lines.length && isRow(lines[i]); i++) rows.push(rowCells(lines[i]));
+    const raw = lines.slice(start, i).join("\n");
+    i--;
+    out.push(
+      <div key={out.length} className="reply-table">
+        <table>
+          <thead><tr>{head.map((c, j) => <th key={j}>{c}</th>)}</tr></thead>
+          <tbody>{rows.map((r, k) => <tr key={k}>{r.map((c, j) => <td key={j}>{bold(c)}</td>)}</tr>)}</tbody>
+        </table>
+        <button type="button" className="tune-link" onClick={() => navigator.clipboard?.writeText(raw)}>표 복사 (과제로 낼 때)</button>
+      </div>,
+    );
+  }
+  flush();
+  return out;
+}
+
 function stepHits(steps: PlanStep[], text: string): Set<number> {
   const hits = new Set<number>();
   if (!text) return hits;
@@ -51,6 +89,7 @@ function stepHits(steps: PlanStep[], text: string): Set<number> {
 // ---------- 기초 질문 강등/복귀 판정 ----------
 
 const FOUNDATION_PHRASES = /기초\s*질문|더\s*쉬운\s*질문|한\s*단계\s*아래|기초부터|기초적인\s*질문/;
+const NOT_FOUNDATION = /\|\s*단계\s*\|[^\n]*판정|원래\s*질문으로\s*돌아/;
 const norm = (s: string) => s.replace(/[\s?？!.,·:;"'“”‘’()[\]{}]/g, "");
 // 질문에서 핵심 어절(조사·어미가 붙어도 4자 이상인 어절)을 뽑는다.
 const keyWords = (q: string) =>
@@ -59,20 +98,19 @@ const keyWords = (q: string) =>
     .map((w) => norm(w))
     .filter((w) => w.length >= 4);
 
-// 이 단계의 기초 질문이 답변에 나왔는지 본다: 개념 이름, 질문 앞 12자, 또는 핵심 어절 2개 이상.
+// 이 단계의 기초 질문이 답변에 나왔는지 본다: 질문 앞 12자, 또는 핵심 어절 2개 이상.
 function matchesFoundation(s: PlanStep, text: string): boolean {
   const f = s.foundation;
   if (!f?.question?.trim() || !text) return false;
   const body = norm(text);
   const q = norm(f.question);
   if (q.length >= 12 ? body.includes(q.slice(0, 12)) : q.length >= 4 && body.includes(q)) return true;
-  if (f.concept && norm(f.concept).length >= 2 && body.includes(norm(f.concept))) return true;
   const words = keyWords(f.question);
   return words.length >= 2 && words.filter((w) => body.includes(w)).length >= 2;
 }
 
 export function isFoundationTurn(steps: PlanStep[], replyText: string): boolean {
-  if (!replyText) return false;
+  if (!replyText || NOT_FOUNDATION.test(replyText)) return false;
   if (FOUNDATION_PHRASES.test(replyText)) return true;
   return steps.some((s) => matchesFoundation(s, replyText));
 }
@@ -86,8 +124,9 @@ function turnInfos(steps: PlanStep[], chat: TunedMsg[]): Record<number, TurnInfo
   chat.forEach((m, i) => {
     if (m.role !== "assistant") return;
     const hits = stepHits(steps, m.content);
-    const foundation = isFoundationTurn(steps, m.content);
     let stepId = hits.size ? Math.max(...hits) : null;
+    const cur = steps.find((s) => s.id === stepId);
+    const foundation = isFoundationTurn(cur ? [cur] : steps, m.content);
     if (stepId === null && foundation) stepId = steps.find((s) => matchesFoundation(s, m.content))?.id ?? null;
     if (stepId === null) stepId = prev?.stepId ?? null;
     const info: TurnInfo = { stepId, foundation, returned: !!prev?.foundation && !foundation };
@@ -242,7 +281,7 @@ export default function StudentTutorTuning({
                       {turns[i].returned && <span className="turn-up">↗ 본 개념으로 복귀</span>}
                     </div>
                   )}
-                  <div className="bubble assistant">{bold(m.content)}</div>
+                  <div className="bubble assistant">{renderReply(m.content)}</div>
                   <div className="tune-meta">
                     {m.tunedNote && <span className="tune-badge" title={m.tunedNote}>규칙 반영됨</span>}
                     {m.previousContent !== undefined && (
@@ -270,7 +309,7 @@ export default function StudentTutorTuning({
                   {showPrev[i] && m.previousContent !== undefined && (
                     <div className="tune-prev">
                       <span>이전 답변</span>
-                      <div>{bold(m.previousContent)}</div>
+                      <div>{renderReply(m.previousContent)}</div>
                     </div>
                   )}
                   {tuneAt === i && (
@@ -401,6 +440,9 @@ export default function StudentTutorTuning({
 }
 
 const TUNING_CSS = `
+.reply-table { white-space: normal; overflow-x: auto; margin: 8px 0 2px; }
+.reply-table table { border-collapse: collapse; font-size: 12.5px; background: #fff; }
+.reply-table th, .reply-table td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
 .tuning-layout { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; margin-top: 14px; align-items: start; }
 @media (max-width: 960px) { .tuning-layout { grid-template-columns: 1fr; } }
 .tuning-chat { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; height: 580px; background: #fff; min-width: 0; }

@@ -293,6 +293,9 @@ label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
 .workspace-tabs button.on { background: #fff; color: var(--brand); box-shadow: 0 1px 4px rgba(20, 33, 61, 0.1); }
 .workspace-tabs button.on small { color: var(--brand); }
 [hidden] { display: none !important; }
+.upload-drop { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border: 1.5px dashed #c4cfe4; border-radius: 12px; background: #f8faff; transition: border-color 0.15s, background 0.15s; }
+.upload-drop.over { border-color: var(--brand); background: var(--brand-soft); }
+.upload-meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: var(--pass-soft); color: var(--pass); font-size: 13px; }
 @media (max-width: 860px) {
   .workspace-tabs { grid-template-columns: repeat(2, 1fr); }
   .app-shell { flex-direction: column; }

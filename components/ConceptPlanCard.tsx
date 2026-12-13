@@ -9,6 +9,7 @@ export type ConceptPlanCardProps = {
   built: Built;
   plan: Plan;
   check?: Check;
+  scope?: string;
   busy: string;
   reviseNote: string;
   onSaveSteps: (nextSteps: PlanStep[]) => Promise<void>;
@@ -34,6 +35,7 @@ export default function ConceptPlanCard({
   built,
   plan,
   check,
+  scope,
   busy,
   reviseNote,
   onSaveSteps,
@@ -46,6 +48,7 @@ export default function ConceptPlanCard({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<PlanStep[]>(() => cloneSteps(plan.steps));
   const [reviseInput, setReviseInput] = useState("");
+  const [saveError, setSaveError] = useState("");
 
   useEffect(() => {
     if (!editing) setDraft(cloneSteps(plan.steps));
@@ -64,13 +67,21 @@ export default function ConceptPlanCard({
           ...s,
           concept: s.concept?.trim() || undefined,
           question: s.question.trim(),
-          expected: s.expected.trim(),
+          expected: String(s.expected ?? "").trim(),
+          common_mistakes: s.common_mistakes?.filter((m) => String(m.wrong ?? "").trim() !== String(s.expected ?? "").trim()),
           foundation: s.foundation?.question.trim()
-            ? { ...s.foundation, question: s.foundation.question.trim() }
+            ? { ...s.foundation, question: s.foundation.question.trim(), expected: String(s.foundation.expected ?? "").trim() }
             : undefined,
         })),
     );
     if (!cleaned.length) return;
+    // 튜터는 기대 답과 비교해 판정하므로, 비어 있으면 저장하지 않습니다.
+    const missing = cleaned.filter((s) => !s.expected || (s.foundation && !s.foundation.expected));
+    if (missing.length) {
+      setSaveError(`${missing.map((s) => s.id).join(", ")}단계의 기대 답(또는 기초 질문의 답)을 적어 주세요.`);
+      return;
+    }
+    setSaveError("");
     await onSaveSteps(cleaned);
     setEditing(false);
   };
@@ -134,7 +145,9 @@ export default function ConceptPlanCard({
         {built.mock && " (모의 응답)"}
       </p>
 
+      {scope?.trim() && <p className="hint">반영한 수업 범위: {scope}</p>}
       {reviseNote && <p className="ok mt-sm">{reviseNote}</p>}
+      {editing && saveError && <p className="error" role="alert">{saveError}</p>}
 
       {!editing ? (
         <div className="flow-wrap">
@@ -197,7 +210,7 @@ export default function ConceptPlanCard({
       ) : (
         <div className="mt">
           <div className="row between">
-            <span className="hint">개념명·질문·기초 질문을 고치면 SNOWCHAT 시스템 프롬프트가 자동으로 다시 조립됩니다.</span>
+            <span className="hint">개념명·질문·기대 답을 고치면 SNOWCHAT 시스템 프롬프트가 자동으로 다시 조립됩니다.</span>
             <button type="button" className="chip strong" onClick={addConceptStep}>
               + 선수 개념 추가
             </button>
@@ -242,6 +255,21 @@ export default function ConceptPlanCard({
                         setDraft((list) => list.map((x, j) => (j === idx ? { ...x, question: e.target.value } : x)))
                       }
                     />
+                    {isTask ? (
+                      <span className="hint">기대 답: {s.expected} (검산한 정답이라 여기서는 바꾸지 않아요)</span>
+                    ) : (
+                      <input
+                        className="text"
+                        style={{ marginTop: 0 }}
+                        value={s.expected ?? ""}
+                        aria-label={`${idx + 1}단계 기대 답`}
+                        placeholder="기대 답 (필수) — 튜터가 이 값과 비교해 판정합니다"
+                        onChange={(e) =>
+                          // 기대 답이 바뀌면 이전 답의 다른 표기(허용 답)는 더 이상 맞지 않습니다.
+                          setDraft((list) => list.map((x, j) => (j === idx ? { ...x, expected: e.target.value, accept: [] } : x)))
+                        }
+                      />
+                    )}
                     {!isTask && (
                       <input
                         className="text"
@@ -252,6 +280,22 @@ export default function ConceptPlanCard({
                           setDraft((list) =>
                             list.map((x, j) =>
                               j === idx ? { ...x, foundation: { ...(x.foundation ?? {}), question: e.target.value } } : x,
+                            ),
+                          )
+                        }
+                      />
+                    )}
+                    {!isTask && s.foundation?.question?.trim() && (
+                      <input
+                        className="text"
+                        style={{ marginTop: 0 }}
+                        value={s.foundation.expected ?? ""}
+                        aria-label={`${idx + 1}단계 기초 질문의 답`}
+                        placeholder="기초 질문의 답 (필수)"
+                        onChange={(e) =>
+                          setDraft((list) =>
+                            list.map((x, j) =>
+                              j === idx && x.foundation ? { ...x, foundation: { ...x.foundation, expected: e.target.value, accept: [] } } : x,
                             ),
                           )
                         }
