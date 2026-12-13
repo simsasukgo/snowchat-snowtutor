@@ -32,6 +32,7 @@ import {
 
 // 교수자 입력 → workflow/(풀이 · 검산 · 선수 개념 단계 · 튜터 지침) → 학생 체험·튜닝 → SNOWCHAT 올리기 · PDF 저장
 type View = "input" | "progress" | "confirm" | "result";
+type ResultTab = "plan" | "try" | "publish" | "report";
 
 const accessCode = () => {
   try {
@@ -98,6 +99,7 @@ export default function Page() {
   const [projects, setProjects] = useState<V6TutorProject[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [view, setView] = useState<View>("input");
+  const [resultTab, setResultTab] = useState<ResultTab>("plan");
   const [form, setForm] = useState<Form>(EMPTY_FORM);
   const [pendingSession, setPendingSession] = useState<unknown>(null);
   const [confirmText, setConfirmText] = useState("");
@@ -163,7 +165,10 @@ export default function Page() {
     [form],
   );
   const set = (k: keyof Form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
-  const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const goTab = (next: ResultTab) => {
+    setResultTab(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   // 1. 워크플로우 실행 (새 튜터 생성 or 정답 확인 이어가기)
   async function runWorkflow(message: string, prevSession: unknown) {
@@ -195,6 +200,7 @@ export default function Page() {
         setProjects((prev) => upsertProject(prev, created));
         setActiveId(created.id);
         setChat([]);
+        setResultTab("plan");
         setView("result");
         window.scrollTo({ top: 0 });
       } else if (r.outcome === "confirm" || r.outcome === "asked") {
@@ -289,6 +295,7 @@ export default function Page() {
     setChat([]);
     setReviseNote("");
     setError("");
+    setResultTab("plan");
     setView("result");
     window.scrollTo({ top: 0 });
   };
@@ -510,31 +517,46 @@ export default function Page() {
 
       <main className="main-stage">
         <div className="stage-inner">
-          <header className="top">
-            <div>
-              <h1>SNOW 튜터랩</h1>
-              <p className="sub">
-                교수님은 과제만 넣으세요. 튜터랩이 먼저 알아야 할 선수 개념을 찾고, 학생 체험·답변 튜닝과 PDF 저장까지 한 번에 마칩니다.
-              </p>
-            </div>
-            {view === "result" && exportPayload && (
-              <button type="button" className="primary" onClick={() => setExportOpen(true)}>
-                PDF 저장 · 내보내기
-              </button>
-            )}
-          </header>
+          {view !== "result" ? (
+            <>
+              <header className="top">
+                <div>
+                  <h1>SNOW 튜터랩</h1>
+                  <p className="sub">
+                    교수님은 과제만 넣으세요. 튜터랩이 먼저 알아야 할 선수 개념을 찾고, 학생 체험·답변 튜닝과 PDF 저장까지 한 번에 마칩니다.
+                  </p>
+                </div>
+              </header>
 
-          <ol className="where" aria-label="진행 상황">
-            {["과제 넣기", "선수 개념 찾기", "확인 · 체험 · PDF"].map((l, i) => {
-              const st = stage === i + 1 ? "on" : stage > i + 1 ? "done" : "";
-              return (
-                <li key={l} className={st} aria-current={st === "on" ? "step" : undefined}>
-                  <span className="dot">{st === "done" ? "✓" : i + 1}</span>
-                  <span className="lbl">{l}</span>
-                </li>
-              );
-            })}
-          </ol>
+              <ol className="where" aria-label="진행 상황">
+                {["과제 넣기", "선수 개념 찾기", "확인 · 체험 · PDF"].map((l, i) => {
+                  const st = stage === i + 1 ? "on" : stage > i + 1 ? "done" : "";
+                  return (
+                    <li key={l} className={st} aria-current={st === "on" ? "step" : undefined}>
+                      <span className="dot">{st === "done" ? "✓" : i + 1}</span>
+                      <span className="lbl">{l}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </>
+          ) : (
+            active && (
+              <header className="ws-head">
+                <div className="ws-head-title">
+                  <span className="ws-course">{active.courseName}</span>
+                  <h1>{active.title}</h1>
+                  <span className="ws-ver">{activeVersion}</span>
+                  {active.built.mock && <span className="ws-mock">모의 응답</span>}
+                </div>
+                {exportPayload && (
+                  <button type="button" className="primary" onClick={() => setExportOpen(true)}>
+                    PDF 저장 · 내보내기
+                  </button>
+                )}
+              </header>
+            )
+          )}
 
           {error && <p className="error" role="alert">{error}</p>}
 
@@ -706,76 +728,107 @@ export default function Page() {
 
           {view === "result" && active && plan && (
             <>
-              <ConceptPlanCard
-                title={active.title}
-                version={activeVersion}
-                built={active.built}
-                plan={plan}
-                check={check}
-                scope={active.form.scope}
-                busy={busy}
-                reviseNote={reviseNote}
-                onSaveSteps={handleSaveSteps}
-                onReviseByRequest={handleReviseByRequest}
-                onGoTry={() => go("try")}
-                onGoPublish={() => go("publish")}
-                onEditInput={() => {
-                  setForm(active.form);
-                  setView("input");
-                  window.scrollTo({ top: 0 });
-                }}
-                onOpenExport={() => setExportOpen(true)}
-              />
-
-              <StudentTutorTuning
-                title={active.title}
-                version={activeVersion}
-                built={active.built}
-                steps={plan.steps}
-                chat={chat}
-                busy={busy}
-                onClearChat={() => setChat([])}
-                onSendMessage={handleSendMessage}
-                onTuneReply={handleTuneReply}
-              />
-
-              <section className="card mt" id="publish">
-                <p className="who">교수님이 마지막에 할 일</p>
-                <h2>SNOWCHAT에 올리고 PDF로 저장하기</h2>
-                <p className="hint">스튜디오 › 새 챗봇 › 직접 만들기에서 아래 두 칸을 붙여넣으면 학생이 SNOWCHAT 안에서 이 튜터를 씁니다.</p>
-                {[
-                  ["① 프롬프트 (동작 탭)", active.built.systemPrompt],
-                  ["② 추천 질문 (프로필 탭, 한 줄에 하나)", active.built.suggested.join("\n")],
-                ].map(([k, v]) => (
-                  <div key={k} className="row between copyrow mt">
-                    <pre className="clip"><b>{k}</b>{"\n"}{v}</pre>
-                    <Copy text={v} />
-                  </div>
+              <nav className="workspace-tabs" role="tablist" aria-label="튜터 작업 단계">
+                {(
+                  [
+                    ["plan", "1. 선수 개념 설계", `${plan.steps.length}단계`],
+                    ["try", "2. 학생 체험 · 튜닝", chat.length ? `${Math.ceil(chat.length / 2)}턴` : "미리보기"],
+                    ["publish", "3. SNOWCHAT 배포 · PDF", "복사·저장"],
+                    ["report", "4. 수업 뒤 학급 분석", "이해도"],
+                  ] as [ResultTab, string, string][]
+                ).map(([k, label, meta]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="tab"
+                    aria-selected={resultTab === k}
+                    className={resultTab === k ? "on" : ""}
+                    onClick={() => setResultTab(k)}
+                  >
+                    <span>{label}</span>
+                    <small>{meta}</small>
+                  </button>
                 ))}
-                <div className="field mt">
-                  <b>③ 학생에게 공유</b>
-                  <p className="hint">공유 › 공개 링크를 과제 공지에 넣고, 아래 안내 문안을 함께 붙이면 됩니다.</p>
-                  <pre>{notice}</pre>
-                  <div className="row end"><Copy text={notice} label="학생 안내 문안 복사" /></div>
-                </div>
-                <div className="field pdf-callout mt">
-                  <b>④ PDF로 저장 · 문서 내려받기</b>
-                  <p className="hint">교수자 보관용 선수 개념 설계서와 과제 공지에 첨부할 학생용 학습 가이드를 A4 PDF로 저장합니다.</p>
-                  <div className="row gap mt-sm">
-                    <button type="button" className="primary" onClick={() => setExportOpen(true)}>
-                      A4 미리보기 · PDF 저장 열기
-                    </button>
-                    <button type="button" className="ghost" onClick={quickProfessorPdf}>
-                      교수자 설계서 바로 인쇄/PDF
-                    </button>
-                    <button type="button" className="ghost" onClick={quickStudentPdf}>
-                      학생 학습 가이드 바로 인쇄/PDF
-                    </button>
-                  </div>
-                </div>
-              </section>
+              </nav>
 
-              <ClassReport key={active.id} title={active.title} steps={plan.steps} />
+              {resultTab === "plan" && (
+                <ConceptPlanCard
+                  title={active.title}
+                  version={activeVersion}
+                  built={active.built}
+                  plan={plan}
+                  check={check}
+                  scope={active.form.scope}
+                  busy={busy}
+                  reviseNote={reviseNote}
+                  onSaveSteps={handleSaveSteps}
+                  onReviseByRequest={handleReviseByRequest}
+                  onGoTry={() => goTab("try")}
+                  onGoPublish={() => goTab("publish")}
+                  onEditInput={() => {
+                    setForm(active.form);
+                    setView("input");
+                    window.scrollTo({ top: 0 });
+                  }}
+                  onOpenExport={() => setExportOpen(true)}
+                />
+              )}
+
+              {resultTab === "try" && (
+                <StudentTutorTuning
+                  title={active.title}
+                  version={activeVersion}
+                  built={active.built}
+                  steps={plan.steps}
+                  chat={chat}
+                  busy={busy}
+                  onClearChat={() => setChat([])}
+                  onSendMessage={handleSendMessage}
+                  onTuneReply={handleTuneReply}
+                />
+              )}
+
+              {resultTab === "publish" && (
+                <section className="card" id="publish">
+                  <p className="who">교수님이 마지막에 할 일</p>
+                  <h2>SNOWCHAT에 올리고 PDF로 저장하기</h2>
+                  <p className="hint">스튜디오 › 새 챗봇 › 직접 만들기에서 아래 두 칸을 붙여넣으면 학생이 SNOWCHAT 안에서 이 튜터를 씁니다.</p>
+                  {[
+                    ["① 프롬프트 (동작 탭)", active.built.systemPrompt],
+                    ["② 추천 질문 (프로필 탭, 한 줄에 하나)", active.built.suggested.join("\n")],
+                  ].map(([k, v]) => (
+                    <div key={k} className="row between copyrow mt">
+                      <pre className="clip"><b>{k}</b>{"\n"}{v}</pre>
+                      <Copy text={v} />
+                    </div>
+                  ))}
+                  <div className="field mt">
+                    <b>③ 학생에게 공유</b>
+                    <p className="hint">공유 › 공개 링크를 과제 공지에 넣고, 아래 안내 문안을 함께 붙이면 됩니다.</p>
+                    <pre>{notice}</pre>
+                    <div className="row end"><Copy text={notice} label="학생 안내 문안 복사" /></div>
+                  </div>
+                  <div className="field pdf-callout mt">
+                    <b>④ PDF로 저장 · 문서 내려받기</b>
+                    <p className="hint">교수자 보관용 선수 개념 설계서와 과제 공지에 첨부할 학생용 학습 가이드를 A4 PDF로 저장합니다.</p>
+                    <div className="row gap mt-sm">
+                      <button type="button" className="primary" onClick={() => setExportOpen(true)}>
+                        A4 미리보기 · PDF 저장 열기
+                      </button>
+                      <button type="button" className="ghost" onClick={quickProfessorPdf}>
+                        교수자 설계서 바로 인쇄/PDF
+                      </button>
+                      <button type="button" className="ghost" onClick={quickStudentPdf}>
+                        학생 학습 가이드 바로 인쇄/PDF
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              <div hidden={resultTab !== "report"}>
+                <ClassReport key={active.id} title={active.title} steps={plan.steps} />
+              </div>
             </>
           )}
         </div>

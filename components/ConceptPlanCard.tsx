@@ -57,6 +57,7 @@ export default function ConceptPlanCard({
   const hasConcepts = plan.steps.some((s) => s.kind || s.concept);
   const concepts = hasConcepts ? plan.steps.filter((s) => s.kind !== "task") : plan.steps.slice(0, -1);
   const tasks = hasConcepts ? plan.steps.filter((s) => s.kind === "task") : plan.steps.slice(-1);
+  const branchCount = concepts.filter((s) => s.foundation?.question).length;
 
   const handleSave = async () => {
     const cleaned = renumberSteps(
@@ -149,27 +150,63 @@ export default function ConceptPlanCard({
       {editing && saveError && <p className="error" role="alert">{saveError}</p>}
 
       {!editing ? (
-        <ol className="ladder">
-          {concepts.map((s, i) => (
-            <li key={s.id}>
-              <span className="n">{i + 1}</span>
-              <div>
-                <p className="c">{s.concept || s.goal || `${s.id}단계`}</p>
-                <p className="q"><span>학생에게 이렇게 물어봅니다</span>{s.question}</p>
-                {s.foundation?.question && <p className="h"><span>모르면 더 쉬운 질문으로</span>{s.foundation.question}</p>}
-              </div>
-            </li>
-          ))}
-          {tasks.map((s) => (
-            <li key={s.id} className="task">
-              <span className="n">★</span>
-              <div>
-                <p className="c">과제</p>
-                <p className="q"><span>마지막으로 학생이 직접 풉니다</span>{s.question}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
+        <div className="flow-wrap">
+          <style>{FLOW_CSS}</style>
+          <div className="flow-summary" aria-label="학습 흐름 요약">
+            <span className="flow-pill">선수 개념 {concepts.length}개</span>
+            <span className="flow-arrow" aria-hidden="true">→</span>
+            {branchCount > 0 && (
+              <>
+                <span className="flow-pill is-branch">막히면 기초 질문 분기 {branchCount}곳</span>
+                <span className="flow-arrow" aria-hidden="true">→</span>
+              </>
+            )}
+            <span className="flow-pill is-task">★ 최종 과제</span>
+          </div>
+
+          <ol className="flow-ladder">
+            {concepts.map((s, i) => {
+              const hasBranch = !!s.foundation?.question;
+              return (
+                <li key={s.id} className="flow-step">
+                  <div className="flow-rail" aria-hidden="true">
+                    <span className="flow-num">{i + 1}</span>
+                  </div>
+                  <div className="flow-body">
+                    <div className="flow-head">
+                      <p className="flow-title">{s.concept || s.goal || `${s.id}단계`}</p>
+                      <span className="flow-badge">선수 개념 {i + 1}</span>
+                      {hasBranch && <span className="flow-badge is-branch">기초 분기 대비</span>}
+                    </div>
+                    <p className="flow-label">학생에게 먼저 묻는 질문</p>
+                    <p className="flow-question">{s.question}</p>
+                    {hasBranch && (
+                      <div className="foundation-branch">
+                        <span className="foundation-tag">↘ 막히면 더 쉬운 기초 질문으로</span>
+                        <p className="foundation-question">{s.foundation!.question}</p>
+                        <span className="foundation-return">답하면 본 개념으로 복귀 ↗</span>
+                      </div>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+            {tasks.map((s) => (
+              <li key={s.id} className="flow-step is-task">
+                <div className="flow-rail" aria-hidden="true">
+                  <span className="flow-num">★</span>
+                </div>
+                <div className="flow-body">
+                  <div className="flow-head">
+                    <p className="flow-title">최종 과제</p>
+                    <span className="flow-badge is-task">앞선 개념을 확인한 뒤 학생이 직접 해결</span>
+                  </div>
+                  <p className="flow-question">{s.question}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       ) : (
         <div className="mt">
           <div className="row between">
@@ -328,3 +365,43 @@ export default function ConceptPlanCard({
     </section>
   );
 }
+
+// 보기 모드 전용 플로우 스타일. 기존 .ladder(편집 모드)와 겹치지 않게 flow-/foundation- 접두사만 쓴다.
+const FLOW_CSS = `
+.flow-wrap { margin-top: 14px; }
+.flow-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--line, #dfe4ee); border-radius: 10px; background: var(--bg, #f5f7fb); font-size: .82rem; }
+.flow-pill { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line, #dfe4ee); color: var(--ink, #14213d); font-weight: 600; white-space: nowrap; }
+.flow-pill.is-branch { background: var(--skip-soft, #fff4d6); border-color: #f0d79a; color: var(--skip, #8a6100); }
+.flow-pill.is-task { background: var(--brand-soft, #e8eefc); border-color: #b9c8ef; color: var(--brand, #12389a); }
+.flow-arrow { color: var(--muted, #5b6577); font-weight: 700; }
+.flow-ladder { list-style: none; margin: 14px 0 0; padding: 0; }
+.flow-step { position: relative; display: grid; grid-template-columns: 36px 1fr; gap: 12px; padding-bottom: 16px; }
+.flow-step:last-child { padding-bottom: 0; }
+.flow-rail { position: relative; display: flex; justify-content: center; }
+.flow-step:not(:last-child) .flow-rail::after { content: ""; position: absolute; top: 34px; bottom: -16px; left: 50%; width: 2px; transform: translateX(-50%); background: linear-gradient(var(--brand-soft, #e8eefc), var(--line, #dfe4ee)); }
+.flow-num { position: relative; z-index: 1; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 2px solid var(--brand, #12389a); color: var(--brand, #12389a); font-weight: 800; font-size: .9rem; }
+.flow-body { min-width: 0; padding: 10px 14px 12px; border: 1px solid var(--line, #dfe4ee); border-radius: 12px; background: var(--card, #fff); }
+.flow-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+.flow-title { margin: 0 6px 0 0; font-weight: 700; font-size: .98rem; color: var(--ink, #14213d); }
+.flow-badge { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: .72rem; font-weight: 700; background: var(--brand-soft, #e8eefc); color: var(--brand, #12389a); }
+.flow-badge.is-branch { background: var(--skip-soft, #fff4d6); color: var(--skip, #8a6100); }
+.flow-badge.is-task { background: #fff; border: 1px solid #b9c8ef; }
+.flow-label { margin: 0; font-size: .74rem; color: var(--muted, #5b6577); font-weight: 600; }
+.flow-question { margin: 2px 0 0; font-size: .93rem; line-height: 1.55; color: var(--ink, #14213d); font-weight: 500; white-space: pre-wrap; }
+.foundation-branch { position: relative; margin: 10px 0 0 18px; padding: 8px 12px; border: 1px dashed #e3c77c; border-left: 3px solid #e0b84a; border-radius: 8px; background: var(--skip-soft, #fff4d6); }
+.foundation-branch::before { content: ""; position: absolute; left: -18px; top: -10px; width: 15px; height: 24px; border-left: 2px solid #e0b84a; border-bottom: 2px solid #e0b84a; border-bottom-left-radius: 8px; }
+.foundation-tag { display: inline-block; font-size: .74rem; font-weight: 700; color: var(--skip, #8a6100); }
+.foundation-question { margin: 3px 0 4px; font-size: .88rem; line-height: 1.5; color: var(--ink, #14213d); white-space: pre-wrap; }
+.foundation-return { display: inline-block; font-size: .72rem; color: var(--pass, #17794a); font-weight: 600; }
+.flow-step.is-task .flow-num { background: var(--brand, #12389a); color: #fff; }
+.flow-step.is-task .flow-body { background: var(--brand-soft, #e8eefc); border: 1.5px solid #b9c8ef; }
+.flow-step.is-task .flow-title { color: var(--brand, #12389a); }
+@media (max-width: 640px) {
+  .flow-step { grid-template-columns: 28px 1fr; gap: 8px; }
+  .flow-num { width: 26px; height: 26px; font-size: .8rem; }
+  .flow-step:not(:last-child) .flow-rail::after { top: 28px; }
+  .flow-body { padding: 9px 11px; }
+  .foundation-branch { margin-left: 10px; }
+  .foundation-branch::before { left: -10px; width: 8px; }
+}
+`;

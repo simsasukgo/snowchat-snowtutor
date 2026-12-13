@@ -86,6 +86,56 @@ function stepHits(steps: PlanStep[], text: string): Set<number> {
   return hits;
 }
 
+// ---------- 기초 질문 강등/복귀 판정 ----------
+
+const FOUNDATION_PHRASES = /기초\s*질문|더\s*쉬운\s*질문|한\s*단계\s*아래|기초부터|기초적인\s*질문/;
+const NOT_FOUNDATION = /\|\s*단계\s*\|[^\n]*판정|원래\s*질문으로\s*돌아/;
+const norm = (s: string) => s.replace(/[\s?？!.,·:;"'“”‘’()[\]{}]/g, "");
+// 질문에서 핵심 어절(조사·어미가 붙어도 4자 이상인 어절)을 뽑는다.
+const keyWords = (q: string) =>
+  q
+    .split(/\s+/)
+    .map((w) => norm(w))
+    .filter((w) => w.length >= 4);
+
+// 이 단계의 기초 질문이 답변에 나왔는지 본다: 질문 앞 12자, 또는 핵심 어절 2개 이상.
+function matchesFoundation(s: PlanStep, text: string): boolean {
+  const f = s.foundation;
+  if (!f?.question?.trim() || !text) return false;
+  const body = norm(text);
+  const q = norm(f.question);
+  if (q.length >= 12 ? body.includes(q.slice(0, 12)) : q.length >= 4 && body.includes(q)) return true;
+  const words = keyWords(f.question);
+  return words.length >= 2 && words.filter((w) => body.includes(w)).length >= 2;
+}
+
+export function isFoundationTurn(steps: PlanStep[], replyText: string): boolean {
+  if (!replyText || NOT_FOUNDATION.test(replyText)) return false;
+  if (FOUNDATION_PHRASES.test(replyText)) return true;
+  return steps.some((s) => matchesFoundation(s, replyText));
+}
+
+type TurnInfo = { stepId: number | null; foundation: boolean; returned: boolean };
+
+// assistant 턴마다 단계·기초 질문 여부·본 개념 복귀 여부를 계산한다. 단계가 안 보이면 직전 단계를 이어받는다.
+function turnInfos(steps: PlanStep[], chat: TunedMsg[]): Record<number, TurnInfo> {
+  const out: Record<number, TurnInfo> = {};
+  let prev: TurnInfo | null = null;
+  chat.forEach((m, i) => {
+    if (m.role !== "assistant") return;
+    const hits = stepHits(steps, m.content);
+    let stepId = hits.size ? Math.max(...hits) : null;
+    const cur = steps.find((s) => s.id === stepId);
+    const foundation = isFoundationTurn(cur ? [cur] : steps, m.content);
+    if (stepId === null && foundation) stepId = steps.find((s) => matchesFoundation(s, m.content))?.id ?? null;
+    if (stepId === null) stepId = prev?.stepId ?? null;
+    const info: TurnInfo = { stepId, foundation, returned: !!prev?.foundation && !foundation };
+    out[i] = info;
+    prev = info;
+  });
+  return out;
+}
+
 export default function StudentTutorTuning({
   title,
   version,
@@ -108,7 +158,23 @@ export default function StudentTutorTuning({
   const locked = !!busy || tuning;
   const lastReply = useMemo(() => [...chat].reverse().find((m) => m.role === "assistant")?.content ?? "", [chat]);
   const hits = useMemo(() => stepHits(steps, lastReply), [steps, lastReply]);
-  const currentId = hits.size ? Math.max(...hits) : null;
+  const turns = useMemo(() => turnInfos(steps, chat), [steps, chat]);
+  const lastTurn = useMemo(() => {
+    for (let i = chat.length - 1; i >= 0; i--) if (turns[i]) return turns[i];
+    return null;
+  }, [chat, turns]);
+  const currentId = hits.size ? Math.max(...hits) : lastTurn?.stepId ?? null;
+  const inFoundation = !!lastTurn?.foundation;
+
+  const stepIndex = (id: number) => steps.findIndex((s) => s.id === id);
+  const stepName = (id: number | null) => {
+    if (id === null) return null;
+    const idx = stepIndex(id);
+    const s = steps[idx];
+    if (!s) return `${id}단계`;
+    return s.kind === "task" ? "과제 단계" : `${idx + 1}단계 · ${s.concept || s.goal || "개념"}`;
+  };
+  const currentNo = currentId === null ? null : stepIndex(currentId) + 1 || currentId;
 
   useEffect(() => {
     if (chat.length) endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -160,6 +226,25 @@ export default function StudentTutorTuning({
         &ldquo;그냥 답 알려 주세요&rdquo;나 틀린 답을 넣어 보세요. 마음에 들지 않는 답변은 말풍선 아래 <b>이 답변 다듬기</b>로 바로 고칠 수 있습니다.
       </p>
 
+      <div className={`tune-status ${currentId === null ? "idle" : inFoundation ? "down" : "on"}`} role="status" aria-live="polite">
+        <span className="tune-status-badge">
+          {currentId === null
+            ? "대화 시작 전"
+            : inFoundation
+              ? `↘ ${steps[stepIndex(currentId)]?.kind === "task" ? "과제 단계" : `${currentNo}단계`} 기초 질문 분기 중`
+              : `${steps[stepIndex(currentId)]?.kind === "task" ? "과제 단계" : `${currentNo}단계`} 진행 중`}
+        </span>
+        <span className="tune-status-text">
+          {currentId === null
+            ? "학생 메시지를 보내면 튜터가 어느 단계에 있는지 여기에 표시됩니다."
+            : inFoundation
+              ? "학생이 막혀 더 쉬운 기초 질문으로 내려갔습니다. 답하면 본 개념으로 돌아옵니다."
+              : lastTurn?.returned
+                ? "기초 질문을 마치고 본 개념으로 돌아왔습니다."
+                : stepName(currentId)}
+        </span>
+      </div>
+
       <div className="tuning-layout">
         <div className="tuning-chat">
           <div className="chathead">
@@ -188,7 +273,14 @@ export default function StudentTutorTuning({
               m.role === "user" ? (
                 <div key={i} className="bubble user">{m.content}</div>
               ) : (
-                <div key={i} className="tune-turn">
+                <div key={i} className={`tune-turn ${turns[i]?.foundation ? "is-foundation" : ""}`}>
+                  {turns[i] && (turns[i].stepId !== null || turns[i].foundation || turns[i].returned) && (
+                    <div className="turn-flags">
+                      {turns[i].stepId !== null && <span className="turn-step">{stepName(turns[i].stepId)}</span>}
+                      {turns[i].foundation && <span className="turn-down">↘ 기초 질문으로 내려감</span>}
+                      {turns[i].returned && <span className="turn-up">↗ 본 개념으로 복귀</span>}
+                    </div>
+                  )}
                   <div className="bubble assistant">{renderReply(m.content)}</div>
                   <div className="tune-meta">
                     {m.tunedNote && <span className="tune-badge" title={m.tunedNote}>규칙 반영됨</span>}
@@ -292,22 +384,33 @@ export default function StudentTutorTuning({
         <aside className="tuning-panel">
           <div className="tune-section">
             <h4>
-              선수 개념 진행 <small>{currentId === null ? "대화 시작 전" : `${currentId}단계 진행 추정`}</small>
+              선수 개념 진행{" "}
+              <small>{currentId === null ? "대화 시작 전" : `${currentNo}단계 ${inFoundation ? "기초 질문 분기 중" : "진행 추정"}`}</small>
             </h4>
             <ol className="ladder-track">
               {steps.map((s, idx) => {
                 const isTask = s.kind === "task";
-                const hit = hits.has(s.id);
+                const isCurrent = s.id === currentId;
+                const hit = hits.has(s.id) || isCurrent;
                 const past = currentId !== null && s.id < currentId;
+                const f = s.foundation?.question?.trim() ? s.foundation : undefined;
+                const down = isCurrent && inFoundation;
                 return (
-                  <li key={s.id} className={`ladder-node ${hit ? "hit" : ""} ${past ? "past" : ""}`}>
+                  <li key={s.id} className={`ladder-node ${hit ? "hit" : ""} ${past ? "past" : ""} ${down ? "down" : ""}`}>
                     <i>{isTask ? "★" : idx + 1}</i>
                     <div>
                       <div className="ladder-kind">
                         {isTask ? "과제" : s.concept || s.goal || `${idx + 1}단계`}
-                        {s.id === currentId && <em>현재 진행</em>}
+                        {isCurrent && <em>{down ? "기초 분기 중" : "현재 진행"}</em>}
+                        {f && !isCurrent && <span className="ladder-has-foundation">기초 분기 있음</span>}
                       </div>
                       <p>{s.question}</p>
+                      {f && isCurrent && (
+                        <div className={`ladder-foundation ${down ? "active" : ""}`}>
+                          <b>{down ? "↘ 현재 기초 질문 진행 중" : "기초 분기 (막히면 내려갈 질문)"}</b>
+                          <p>{f.concept ? `[${f.concept}] ` : ""}{f.question}</p>
+                        </div>
+                      )}
                     </div>
                   </li>
                 );
@@ -371,6 +474,31 @@ const TUNING_CSS = `
 .ladder-node.hit { border-color: var(--brand); background: var(--brand-soft); }
 .ladder-node.hit i { background: var(--brand); color: #fff; }
 .ladder-node.hit .ladder-kind { color: var(--brand); }
+.tune-status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fafbfd; font-size: 13px; transition: background .25s, border-color .25s; }
+.tune-status-badge { flex: none; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--line); color: var(--ink); }
+.tune-status-text { color: var(--muted); }
+.tune-status.on { border-color: #b9c8f0; background: var(--brand-soft); }
+.tune-status.on .tune-status-badge { background: var(--brand); color: #fff; }
+.tune-status.down { border-color: #f2d48a; background: var(--skip-soft); }
+.tune-status.down .tune-status-badge { background: #d98a00; color: #fff; }
+.tune-status.down .tune-status-text { color: var(--skip); }
+.turn-flags { display: flex; flex-wrap: wrap; gap: 5px; padding-left: 4px; }
+.turn-flags span { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; line-height: 1.6; }
+.turn-step { background: var(--brand-soft); color: var(--brand); }
+.turn-down { background: var(--skip-soft); color: var(--skip); border: 1px solid #f2d48a; }
+.turn-up { background: var(--pass-soft); color: var(--pass); border: 1px solid #cfe6d9; }
+.tune-turn.is-foundation .bubble.assistant { box-shadow: inset 3px 0 0 #e0a100; background: #fffaf0; }
+.ladder-has-foundation { font-size: 10.5px; font-weight: 600; padding: 0 6px; border-radius: 999px; border: 1px dashed #e0b44a; color: var(--skip); }
+.ladder-foundation { margin-top: 6px; padding: 6px 9px; border-radius: 8px; border: 1px dashed #e0b44a; background: #fffdf6; }
+.ladder-foundation b { display: block; font-size: 11.5px; color: var(--skip); }
+.ladder-foundation p { margin: 2px 0 0; font-size: 12px; color: var(--ink); }
+.ladder-foundation.active { border-style: solid; border-color: #e0a100; background: var(--skip-soft); box-shadow: 0 0 0 3px rgba(224, 161, 0, .15); animation: tune-pulse 1.6s ease-in-out infinite; }
+.ladder-node.down { border-color: #e0a100; background: #fffaf0; }
+.ladder-node.down i { background: #d98a00; color: #fff; }
+.ladder-node.down .ladder-kind { color: var(--skip); }
+.ladder-node.down .ladder-kind em { background: #d98a00; }
+@keyframes tune-pulse { 50% { box-shadow: 0 0 0 5px rgba(224, 161, 0, .08); } }
+@media (prefers-reduced-motion: reduce) { .ladder-foundation.active { animation: none; } }
 .tune-rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .tune-rules li { font-size: 13px; padding: 8px 10px; border: 1px solid #cfe6d9; border-radius: 9px; background: var(--pass-soft); color: var(--ink); line-height: 1.45; }
 `;
