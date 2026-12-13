@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test:workflow": "node --test workflow/test/workflow.test.js workflow/test/live-gateway.test.js",
+    "test:workflow": "node --test workflow/test/workflow.test.js workflow/test/live-gateway.test.js workflow/test/materials.test.js",
     "workflow:integrate": "node workflow/integrate.js",
     "workflow:doc": "node workflow/build-studio-doc.js",
     "prepare": "husky"
