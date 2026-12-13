@@ -350,3 +350,33 @@ test('흐름(모의): 문제 원문이 없으면 질문 2개 이하로 묻고 �
   assert.ok(t.data.intent_config.questions.length <= 2);
   assert.deepEqual(t.trace.map((x) => x.node), ['P0', 'CLASSIFY', 'P1']);
 });
+
+test('흐름(모의): P4 품질 게이트 위반 시 사유(quality_feedback)를 넣어 자동 재생성·복구한다', async () => {
+  const orig = mock.p4;
+  let calls = 0;
+  let sawFeedback = false;
+  mock.p4 = (ctx) => {
+    calls++;
+    const plan = orig(ctx);
+    if (calls === 1) {
+      // 1차 시도에서 의도적으로 미계산 식 허용 답 위반 주입
+      plan.steps[0].accept = ['0.01 * 0.99'];
+      return plan;
+    }
+    if (ctx.intent?.quality_feedback) sawFeedback = true;
+    return plan;
+  };
+  try {
+    const r = createRunner({ mock: true });
+    const s = createSession();
+    const t = await r.runTurn(s, `확통 과제 2번\n문제: ${S1.text}`);
+    assert.equal(calls, 2, '품질 위반 1회 발생 후 자동 재생성');
+    assert.ok(sawFeedback, '재시도 시 quality_feedback이 intent로 전달됨');
+    assert.equal(t.outcome, 'bundle');
+    assert.equal(t.data.qualityReport?.passed, true);
+    assert.equal(t.data.qualityReport?.attempts, 2);
+    assert.equal(t.data.qualityReport?.repaired, true);
+  } finally {
+    mock.p4 = orig;
+  }
+});

@@ -70,6 +70,7 @@ export async function POST(req: Request) {
       systemPrompt: res.data?.bundle?.system_prompt ?? "",
       suggested: ic?.problems?.length ? template.recommendedQuestions(ic.problems) : [],
       validation: res.data?.bundle?.validation ?? null,
+      qualityReport: res.data?.qualityReport ?? s.state.quality_report ?? null,
       session: s,
     });
   } catch (e) {

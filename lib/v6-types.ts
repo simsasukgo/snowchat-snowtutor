@@ -57,6 +57,31 @@ export type Check = {
   note?: string;
 };
 
+export type QualityCheckItem = {
+  key: "final_answer" | "no_answer_leak" | "no_uncomputed_accept" | "no_foundation_dup" | "source_match";
+  label: string;
+  passed: boolean;
+  skipped?: boolean;
+  issues: string[];
+};
+
+export type QualityViolation = {
+  rule: QualityCheckItem["key"];
+  stepId?: number;
+  detail: string;
+  fatal?: boolean;
+};
+
+export type QualityReport = {
+  passed: boolean;
+  attempts: number;
+  repaired: boolean;
+  needsConfirm: boolean;
+  checks: QualityCheckItem[];
+  violations: QualityViolation[];
+  summary: string;
+};
+
 export type Built = {
   plans: Plan[];
   checks: Check[];
@@ -66,6 +91,7 @@ export type Built = {
   mock: boolean;
   extraRules?: string[];
   notice?: string;
+  qualityReport?: QualityReport | null;
 };
 
 export type V6Snapshot = {
