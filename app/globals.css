@@ -280,6 +280,9 @@ label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
 .stage-inner { max-width: 1040px; margin: 0 auto; }
 .mt-sm { margin-top: 8px; }
 .pdf-callout { background: linear-gradient(135deg, #f3f6ff 0%, #fbfcff 100%); border-color: #bac9ef; }
+.upload-drop { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border: 1.5px dashed #c4cfe4; border-radius: 12px; background: #f8faff; transition: border-color 0.15s, background 0.15s; }
+.upload-drop.over { border-color: var(--brand); background: var(--brand-soft); }
+.upload-meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: var(--pass-soft); color: var(--pass); font-size: 13px; }
 @media (max-width: 860px) {
   .app-shell { flex-direction: column; }
   .main-stage { width: 100%; padding: 16px 16px 48px; }
