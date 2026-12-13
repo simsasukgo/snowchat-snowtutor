@@ -1,6 +1,28 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  BarChart3,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  Copy as CopyIcon,
+  FileCheck2,
+  FileDown,
+  FileText,
+  Layers,
+  Loader2,
+  MessageSquare,
+  Printer,
+  Send,
+  Share2,
+  SlidersHorizontal,
+  Upload,
+  X,
+} from "lucide-react";
 import ConceptPlanCard from "@/components/ConceptPlanCard";
 import ClassReport from "@/components/ClassReport";
 import ExportModal from "@/components/ExportModal";
@@ -71,14 +93,15 @@ function Copy({ text, label = "복사" }: { text: string; label?: string }) {
   return (
     <button
       type="button"
-      className="ghost"
+      className="ghost ico-btn"
       onClick={async () => {
         await navigator.clipboard.writeText(text);
         setDone(true);
         setTimeout(() => setDone(false), 1500);
       }}
     >
-      {done ? "복사됨 ✓" : label}
+      {done ? <Check size={14} strokeWidth={2} /> : <CopyIcon size={14} strokeWidth={1.85} />}
+      <span>{done ? "복사됨" : label}</span>
     </button>
   );
 }
@@ -542,10 +565,69 @@ export default function Page() {
     if (!ok) setExportOpen(true);
   };
 
-  const stage = view === "result" ? 3 : view === "input" ? 1 : 2;
   const plan = active?.built.plans[0];
   const check = active?.built.checks.find((c) => c.no === plan?.no);
   const notice = active?.built.notice?.trim() || V6_NOTICE;
+  const hasBuiltTutor = Boolean(active && plan);
+
+  type StepKey = "input" | ResultTab;
+  const currentStep: StepKey = view === "result" ? resultTab : "input";
+
+  const goStep = (key: StepKey) => {
+    if (key === "input") {
+      if (active) setForm(active.form);
+      setView("input");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (!hasBuiltTutor) return;
+    setResultTab(key);
+    setView("result");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const railSteps: { key: StepKey; label: string; meta: string; Icon: typeof FileText; disabled: boolean; done: boolean }[] = [
+    {
+      key: "input",
+      label: "과제 입력",
+      meta: form.materials?.length ? `자료 ${form.materials.length}건` : hasBuiltTutor ? "수정 가능" : "1단계",
+      Icon: FileText,
+      disabled: !!busy,
+      done: hasBuiltTutor && currentStep !== "input",
+    },
+    {
+      key: "plan",
+      label: "개념 설계",
+      meta: plan ? `${plan.steps.length}단계` : "대기",
+      Icon: Layers,
+      disabled: !hasBuiltTutor || !!busy,
+      done: false,
+    },
+    {
+      key: "try",
+      label: "학생 체험",
+      meta: chat.length ? `${Math.ceil(chat.length / 2)}턴` : "미리보기",
+      Icon: MessageSquare,
+      disabled: !hasBuiltTutor || !!busy,
+      done: false,
+    },
+    {
+      key: "publish",
+      label: "배포 · PDF",
+      meta: "복사·저장",
+      Icon: Share2,
+      disabled: !hasBuiltTutor || !!busy,
+      done: false,
+    },
+    {
+      key: "report",
+      label: "학급 분석",
+      meta: "이해도·보강",
+      Icon: BarChart3,
+      disabled: !hasBuiltTutor || !!busy,
+      done: false,
+    },
+  ];
 
   return (
     <div className="app-shell">
@@ -563,76 +645,100 @@ export default function Page() {
 
       <main className="main-stage">
         <div className="stage-inner">
-          {view !== "result" ? (
-            <>
-              <header className="top">
-                <div>
-                  <h1>SNOW 튜터랩</h1>
-                  <p className="sub">
-                    교수님은 과제만 넣으세요. 튜터랩이 먼저 알아야 할 선수 개념을 찾고, 학생 체험·답변 튜닝과 PDF 저장까지 한 번에 마칩니다.
-                  </p>
-                </div>
-              </header>
-
-              <ol className="where" aria-label="진행 상황">
-                {["과제 넣기", "선수 개념 찾기", "확인 · 체험 · PDF"].map((l, i) => {
-                  const st = stage === i + 1 ? "on" : stage > i + 1 ? "done" : "";
-                  return (
-                    <li key={l} className={st} aria-current={st === "on" ? "step" : undefined}>
-                      <span className="dot">{st === "done" ? "✓" : i + 1}</span>
-                      <span className="lbl">{l}</span>
-                    </li>
-                  );
-                })}
-              </ol>
-            </>
-          ) : (
-            active && (
-              <header className="ws-head">
-                <div className="ws-head-title">
+          <header className="ws-head">
+            <div className="ws-head-title">
+              {view === "result" && active ? (
+                <>
                   <span className="ws-course">{active.courseName}</span>
                   <h1>{active.title}</h1>
                   <span className="ws-ver">{activeVersion}</span>
                   {active.built.mock && <span className="ws-mock">모의 응답</span>}
-                </div>
-                {exportPayload && (
-                  <button type="button" className="primary" onClick={() => setExportOpen(true)}>
-                    PDF 저장 · 내보내기
+                </>
+              ) : (
+                <>
+                  <h1>{active ? `${active.title} · 입력 수정` : "새 과제 튜터 만들기"}</h1>
+                  <span className="hint">과제만 넣으면 검산·선수 개념·체험·PDF까지 한 흐름으로 이어집니다.</span>
+                </>
+              )}
+            </div>
+            <div className="row gap">
+              {view === "input" && hasBuiltTutor && (
+                <button type="button" className="ghost ico-btn" onClick={() => goStep(resultTab)}>
+                  <ArrowLeft size={15} strokeWidth={1.85} />
+                  <span>작업 중이던 튜터로</span>
+                </button>
+              )}
+              {view === "result" && exportPayload && (
+                <button type="button" className="primary ico-btn" onClick={() => setExportOpen(true)}>
+                  <FileDown size={15} strokeWidth={1.85} />
+                  <span>PDF 저장 · 내보내기</span>
+                </button>
+              )}
+            </div>
+          </header>
+
+          <nav className="step-rail" aria-label="튜터 제작 5단계">
+            {railSteps.map((s, idx) => {
+              const isOn = currentStep === s.key;
+              const StepIcon = s.done ? Check : s.Icon;
+              return (
+                <Fragment key={s.key}>
+                  {idx > 0 && (
+                    <span className="step-rail-sep" aria-hidden="true">
+                      <ChevronRight size={14} strokeWidth={1.85} />
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className={`step-btn${isOn ? " on" : ""}${s.done ? " done" : ""}`}
+                    disabled={s.disabled}
+                    aria-current={isOn ? "step" : undefined}
+                    onClick={() => goStep(s.key)}
+                  >
+                    <span className="step-ico">
+                      <StepIcon size={15} strokeWidth={1.9} />
+                    </span>
+                    <span className="step-txt">
+                      <strong>{s.label}</strong>
+                      <small>{s.meta}</small>
+                    </span>
                   </button>
-                )}
-              </header>
-            )
-          )}
+                </Fragment>
+              );
+            })}
+          </nav>
 
           {error && <p className="error" role="alert">{error}</p>}
 
           {view === "input" && (
             <section className="card">
-              <p className="who">교수님이 하는 일</p>
-              <h2>어떤 과제로 튜터를 만들까요?</h2>
-              <p className="hint">과제명과 과제 문항만 넣으면 됩니다. 정답을 알면 함께 넣어 주세요. 튜터랩이 푼 답과 대조합니다.</p>
-
-              <div className="row gap mt">
-                <span className="hint">예시로 채우기</span>
-                {SAMPLES.map((s) => (
-                  <button
-                    key={s.label}
-                    type="button"
-                    className="chip"
-                    onClick={() => {
-                      setUploadedFile(null);
-                      setForm({
-                        ...EMPTY_FORM,
-                        title: s.input.title,
-                        problem: s.input.problem,
-                        answer: s.answer ?? "",
-                        confusing: s.input.commonMistakes.split("\n")[0] ?? "",
-                      });
-                    }}
-                  >
-                    {s.label}
-                  </button>
-                ))}
+              <div className="row between" style={{ gap: 10 }}>
+                <div>
+                  <p className="who">1단계 · 과제 입력</p>
+                  <h2>어떤 과제로 튜터를 만들까요?</h2>
+                </div>
+                <div className="row gap">
+                  <span className="hint">예시 불러오기</span>
+                  {SAMPLES.map((s) => (
+                    <button
+                      key={s.label}
+                      type="button"
+                      className="chip"
+                      onClick={() => {
+                        setUploadedFile(null);
+                        setForm({
+                          ...EMPTY_FORM,
+                          title: s.input.title,
+                          problem: s.input.problem,
+                          answer: s.answer ?? "",
+                          confusing: s.input.commonMistakes.split("\n")[0] ?? "",
+                        });
+                      }}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div
@@ -648,14 +754,18 @@ export default function Page() {
                   uploadAssignmentFile(e.dataTransfer.files);
                 }}
               >
-                <div>
-                  <b>과제 안내 파일로 자동 채우기</b>
-                  <p className="hint" style={{ margin: "2px 0 0" }}>
-                    PDF · TXT · MD 파일을 끌어다 놓거나 고르면 과제명과 문항이 자동으로 채워집니다. 파일은 서버에 저장하지 않습니다.
-                  </p>
+                <div className="ico-inline">
+                  <Upload size={17} strokeWidth={1.85} style={{ color: "var(--brand)", flexShrink: 0 }} />
+                  <div>
+                    <b>과제 안내 파일로 자동 채우기</b>
+                    <p className="hint" style={{ margin: "2px 0 0" }}>
+                      PDF · TXT · MD 파일을 올리면 과제명·문항이 채워지고 정답 줄은 자동으로 분리됩니다.
+                    </p>
+                  </div>
                 </div>
-                <label className="chip strong" style={{ cursor: "pointer", margin: 0 }}>
-                  {busy === "파일에서 문항을 읽는 중" ? "읽는 중…" : "파일 고르기 (.pdf · .txt · .md)"}
+                <label className="chip strong ico-btn" style={{ cursor: "pointer", margin: 0 }}>
+                  <Upload size={14} strokeWidth={1.85} />
+                  <span>{busy === "파일에서 문항을 읽는 중" ? "읽는 중…" : "파일 고르기"}</span>
                   <input
                     type="file"
                     accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
@@ -670,102 +780,129 @@ export default function Page() {
               </div>
               {uploadedFile && (
                 <div className="upload-meta">
-                  <span>
-                    불러온 파일: <b>{uploadedFile.name}</b> ({uploadedFile.pages}쪽 · {uploadedFile.chars.toLocaleString()}자)
-                    {uploadedFile.answerRemoved && " · 정답으로 보이는 부분은 문항에서 뺐습니다. 문항과 정답 칸을 확인해 주세요."}
+                  <span className="ico-inline">
+                    <FileCheck2 size={15} strokeWidth={1.85} />
+                    <span>
+                      불러온 파일: <b>{uploadedFile.name}</b> ({uploadedFile.pages}쪽 · {uploadedFile.chars.toLocaleString()}자)
+                      {uploadedFile.answerRemoved && " · 정답 줄은 문항에서 분리했습니다."}
+                    </span>
                   </span>
-                  <button type="button" className="link" onClick={() => setUploadedFile(null)}>
-                    표시 닫기
+                  <button type="button" className="link ico-btn" onClick={() => setUploadedFile(null)} aria-label="업로드 알림 닫기">
+                    <X size={14} strokeWidth={1.85} />
                   </button>
                 </div>
               )}
 
+              <div className="form-grid-2 mt">
+                <label>
+                  과제명
+                  <input className="text" value={form.title} onChange={set("title")} placeholder="예: 정렬 알고리즘 과제" />
+                </label>
+                <label>
+                  과목명 <span className="hint">선택</span>
+                  <input className="text" value={form.course} onChange={set("course")} placeholder="예: 알고리즘" />
+                </label>
+              </div>
+
               <label className="mt">
-                과제명
-                <input className="text" value={form.title} onChange={set("title")} placeholder="예: 정렬 알고리즘 과제" />
+                과제 문항 <span className="hint">학생에게 공지한 문항 그대로</span>
+                <textarea rows={4} value={form.problem} onChange={set("problem")} />
               </label>
+
               <label className="mt">
-                과목명 <span className="hint">선택</span>
-                <input className="text" value={form.course} onChange={set("course")} placeholder="예: 알고리즘" />
+                정답 <span className="hint">선택 · 알면 넣어 두세요. 튜터랩 검산 결과와 대조합니다.</span>
+                <input className="text" value={form.answer} onChange={set("answer")} placeholder="예: [3, 1, 4, 5, 8]" />
               </label>
-              <label className="mt">
-                수업에서 다룬 내용 <span className="hint">선택 · 선수 개념을 이 범위와 용어에 맞춥니다</span>
-                <textarea rows={2} value={form.scope} onChange={set("scope")} placeholder="예: 3주차 분할 정복, 4주차 퀵소트(로무토 분할)까지 배움. 시간 복잡도는 아직 안 배움" />
-              </label>
-              <div className="mt">
+
+              <div className="context-box">
+                <div className="context-box-head">
+                  <strong className="ico-inline">
+                    <SlidersHorizontal size={14} strokeWidth={1.85} />
+                    <span>수업 맥락 · 강의자료 (선택)</span>
+                  </strong>
+                  <span className="hint">강의 슬라이드나 수업 범위를 넣으면 실제 용어·쪽수 근거로 개념을 설계합니다.</span>
+                </div>
                 <MaterialUploadBox
                   materials={form.materials ?? []}
                   onChange={(materials) => setForm({ ...form, materials })}
                   sampleHint={`${form.title} ${form.problem}`}
                   disabled={!!busy}
                 />
-              </div>
-              <label className="mt">
-                과제 문항 <span className="hint">학생에게 공지한 문항 그대로</span>
-                <textarea rows={4} value={form.problem} onChange={set("problem")} />
-              </label>
-              <label className="mt">
-                정답 <span className="hint">선택 · 알면 넣어 주세요</span>
-                <input className="text" value={form.answer} onChange={set("answer")} placeholder="예: [3, 1, 4, 5, 8]" />
-              </label>
-
-              <details>
-                <summary>더 자세히 정하기 (선택)</summary>
                 <label className="mt">
-                  학생들이 자주 헷갈리는 점 <span className="hint">튜터가 이 부분을 꼭 짚습니다</span>
-                  <input className="text" value={form.confusing} onChange={set("confusing")} placeholder="예: 첫 원소를 피벗으로 잡음" />
+                  수업에서 다룬 내용 <span className="hint">선택</span>
+                  <textarea rows={2} value={form.scope} onChange={set("scope")} placeholder="예: 3주차 분할 정복, 4주차 퀵소트(로무토 분할)까지 배움. 시간 복잡도는 아직 안 배움" />
                 </label>
-                <label className="check mt">
-                  <input type="checkbox" checked={form.revealAfter} onChange={(e) => setForm({ ...form, revealAfter: e.target.checked })} />
-                  학생이 모든 개념과 과제를 마치면 정답을 확인해 줘도 됩니다
-                </label>
-              </details>
+                <details style={{ marginTop: 10 }}>
+                  <summary>지도 세부 옵션 (헷갈리는 점 · 정답 공개)</summary>
+                  <label className="mt">
+                    학생들이 자주 헷갈리는 점 <span className="hint">튜터가 이 부분을 꼭 짚습니다</span>
+                    <input className="text" value={form.confusing} onChange={set("confusing")} placeholder="예: 첫 원소를 피벗으로 잡음" />
+                  </label>
+                  <label className="check mt">
+                    <input type="checkbox" checked={form.revealAfter} onChange={(e) => setForm({ ...form, revealAfter: e.target.checked })} />
+                    학생이 모든 개념과 과제를 마치면 정답을 확인해 줘도 됩니다
+                  </label>
+                </details>
+              </div>
 
               {guard.length > 0 && (
                 <p className="error">입력에 {guard.join(", ")}이(가) 포함된 것 같습니다. 학생 정보는 지우고 진행해 주세요.</p>
               )}
-              <div className="row mt">
+
+              <div className="row between mt" style={{ gap: 12 }}>
+                <span className="hint">학생 개인정보는 저장하지 않습니다. 예시 과제는 가상 과제입니다.</span>
                 <button
                   type="button"
-                  className="primary big"
+                  className="primary big ico-btn"
                   disabled={!form.title.trim() || !form.problem.trim() || guard.length > 0 || !!busy}
                   onClick={() => runWorkflow(professorMessage(form), null)}
                 >
-                  선수 개념 찾기 →
+                  <span>선수 개념 설계하기</span>
+                  <ArrowRight size={16} strokeWidth={2} />
                 </button>
               </div>
-              <p className="hint">학생 정보는 입력받거나 저장하지 않습니다. 예시 과제는 팀이 만든 가상 과제입니다.</p>
             </section>
           )}
 
           {view === "progress" && (
             <section className="card">
-              <p className="who">튜터랩이 하는 일</p>
-              <h2>선수 개념을 찾는 중이에요</h2>
+              <p className="who">자동 생성 진행 중</p>
+              <h2>풀이 검산과 선수 개념을 설계하고 있습니다</h2>
               <ol className="plist">
                 {[
                   ["과제 풀기", 0],
-                  ["처음부터 다시 계산해 검산하기", 25],
-                  ["먼저 알아야 할 개념 찾기", 45],
-                  ["학생용 튜터 지침 만들기", 80],
+                  ["처음부터 다시 계산해 이중 검산하기", 25],
+                  ["강의자료·수업 범위 기반 선수 개념 찾기", 45],
+                  ["자동 품질 검증 및 튜터 지침 조립", 80],
                 ].map(([l, t], i, arr) => {
                   const next = (arr[i + 1]?.[1] as number) ?? Infinity;
                   const st = elapsed >= next ? "done" : elapsed >= (t as number) ? "run" : "wait";
                   return (
                     <li key={l as string} className={st}>
-                      <i>{st === "done" ? "✓" : st === "run" ? <span className="dots" aria-hidden="true"><b /><b /><b /></span> : i + 1}</i>
+                      <i>
+                        {st === "done" ? (
+                          <CheckCircle2 size={16} strokeWidth={2} />
+                        ) : st === "run" ? (
+                          <Loader2 size={16} strokeWidth={2} className="spin" />
+                        ) : (
+                          i + 1
+                        )}
+                      </i>
                       <b>{l}</b>
                     </li>
                   );
                 })}
               </ol>
-              <p className="hint mt">보통 1~2분 걸립니다 · {elapsed}초</p>
+              <p className="hint mt">보통 1~2분 걸립니다 · {elapsed}초 경과</p>
             </section>
           )}
 
           {view === "confirm" && (
             <section className="card">
-              <p className="who">교수님 확인이 필요해요</p>
+              <p className="who ico-inline">
+                <AlertTriangle size={14} strokeWidth={2} />
+                <span>교수자 확인 필요</span>
+              </p>
               <h2>정답을 한 번 확인해 주세요</h2>
               <pre className="mt">{confirmText}</pre>
               <label className="mt">
@@ -773,112 +910,137 @@ export default function Page() {
                 <textarea rows={2} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="예: 맞아요 / 정답은 5/6이에요" />
               </label>
               <div className="row gap mt">
-                <button type="button" className="primary" disabled={!reply.trim() || !!busy} onClick={() => runWorkflow(reply, pendingSession)}>
-                  보내기
+                <button type="button" className="primary ico-btn" disabled={!reply.trim() || !!busy} onClick={() => runWorkflow(reply, pendingSession)}>
+                  <Send size={14} strokeWidth={1.85} />
+                  <span>보내기</span>
                 </button>
-                <button type="button" className="ghost" onClick={() => setView("input")}>← 과제 내용 고치기</button>
+                <button type="button" className="ghost ico-btn" onClick={() => setView("input")}>
+                  <ArrowLeft size={14} strokeWidth={1.85} />
+                  <span>과제 내용 고치기</span>
+                </button>
               </div>
             </section>
           )}
 
           {view === "result" && active && plan && (
             <>
-              <nav className="workspace-tabs" role="tablist" aria-label="튜터 작업 단계">
-                {(
-                  [
-                    ["plan", "1. 선수 개념 설계", `${plan.steps.length}단계`],
-                    ["try", "2. 학생 체험 · 튜닝", chat.length ? `${Math.ceil(chat.length / 2)}턴` : "미리보기"],
-                    ["publish", "3. SNOWCHAT 배포 · PDF", "복사·저장"],
-                    ["report", "4. 수업 뒤 학급 분석", "이해도"],
-                  ] as [ResultTab, string, string][]
-                ).map(([k, label, meta]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    role="tab"
-                    aria-selected={resultTab === k}
-                    className={resultTab === k ? "on" : ""}
-                    onClick={() => setResultTab(k)}
-                  >
-                    <span>{label}</span>
-                    <small>{meta}</small>
-                  </button>
-                ))}
-              </nav>
-
               {resultTab === "plan" && (
-                <ConceptPlanCard
-                  title={active.title}
-                  version={activeVersion}
-                  built={active.built}
-                  plan={plan}
-                  check={check}
-                  scope={active.form.scope}
-                  busy={busy}
-                  reviseNote={reviseNote}
-                  onSaveSteps={handleSaveSteps}
-                  onReviseByRequest={handleReviseByRequest}
-                  onGoTry={() => goTab("try")}
-                  onGoPublish={() => goTab("publish")}
-                  onEditInput={() => {
-                    setForm(active.form);
-                    setView("input");
-                    window.scrollTo({ top: 0 });
-                  }}
-                  onOpenExport={() => setExportOpen(true)}
-                />
+                <>
+                  <ConceptPlanCard
+                    title={active.title}
+                    version={activeVersion}
+                    built={active.built}
+                    plan={plan}
+                    check={check}
+                    scope={active.form.scope}
+                    busy={busy}
+                    reviseNote={reviseNote}
+                    onSaveSteps={handleSaveSteps}
+                    onReviseByRequest={handleReviseByRequest}
+                    onGoTry={() => goTab("try")}
+                    onGoPublish={() => goTab("publish")}
+                    onEditInput={() => goStep("input")}
+                    onOpenExport={() => setExportOpen(true)}
+                  />
+                  <div className="step-footer">
+                    <button type="button" className="ghost ico-btn" onClick={() => goStep("input")}>
+                      <ArrowLeft size={15} strokeWidth={1.85} />
+                      <span>이전: 과제 입력 고치기</span>
+                    </button>
+                    <button type="button" className="primary ico-btn" onClick={() => goTab("try")}>
+                      <span>다음: 학생 체험 · 답변 튜닝</span>
+                      <ArrowRight size={15} strokeWidth={1.85} />
+                    </button>
+                  </div>
+                </>
               )}
 
               {resultTab === "try" && (
-                <StudentTutorTuning
-                  title={active.title}
-                  version={activeVersion}
-                  built={active.built}
-                  steps={plan.steps}
-                  chat={chat}
-                  busy={busy}
-                  onClearChat={() => setChat([])}
-                  onSendMessage={handleSendMessage}
-                  onTuneReply={handleTuneReply}
-                />
+                <>
+                  <StudentTutorTuning
+                    title={active.title}
+                    version={activeVersion}
+                    built={active.built}
+                    steps={plan.steps}
+                    chat={chat}
+                    busy={busy}
+                    onClearChat={() => setChat([])}
+                    onSendMessage={handleSendMessage}
+                    onTuneReply={handleTuneReply}
+                  />
+                  <div className="step-footer">
+                    <button type="button" className="ghost ico-btn" onClick={() => goTab("plan")}>
+                      <ArrowLeft size={15} strokeWidth={1.85} />
+                      <span>이전: 개념 설계</span>
+                    </button>
+                    <button type="button" className="primary ico-btn" onClick={() => goTab("publish")}>
+                      <span>다음: SNOWCHAT 배포 · PDF 저장</span>
+                      <ArrowRight size={15} strokeWidth={1.85} />
+                    </button>
+                  </div>
+                </>
               )}
 
               {resultTab === "publish" && (
-                <section className="card" id="publish">
-                  <p className="who">교수님이 마지막에 할 일</p>
-                  <h2>SNOWCHAT에 올리고 PDF로 저장하기</h2>
-                  <p className="hint">스튜디오 › 새 챗봇 › 직접 만들기에서 아래 두 칸을 붙여넣으면 학생이 SNOWCHAT 안에서 이 튜터를 씁니다.</p>
-                  {[
-                    ["① 프롬프트 (동작 탭)", active.built.systemPrompt],
-                    ["② 추천 질문 (프로필 탭, 한 줄에 하나)", active.built.suggested.join("\n")],
-                  ].map(([k, v]) => (
-                    <div key={k} className="row between copyrow mt">
-                      <pre className="clip"><b>{k}</b>{"\n"}{v}</pre>
-                      <Copy text={v} />
+                <>
+                  <section className="card" id="publish">
+                    <p className="who">4단계 · 배포 및 문서 저장</p>
+                    <h2>SNOWCHAT에 올리고 PDF로 저장하기</h2>
+                    <p className="hint">스튜디오 › 새 챗봇 › 직접 만들기에서 아래 두 칸을 붙여넣으면 학생이 SNOWCHAT 안에서 이 튜터를 씁니다.</p>
+                    {[
+                      [1, "프롬프트 (동작 탭)", active.built.systemPrompt],
+                      [2, "추천 질문 (프로필 탭, 한 줄에 하나)", active.built.suggested.join("\n")],
+                    ].map(([num, k, v]) => (
+                      <div key={String(num)} className="row between copyrow mt">
+                        <pre className="clip">
+                          <span className="num-pill">{num}</span>
+                          <b>{k}</b>{"\n"}{v}
+                        </pre>
+                        <Copy text={String(v)} />
+                      </div>
+                    ))}
+                    <div className="field mt">
+                      <div className="publish-head">
+                        <span className="num-pill">3</span>
+                        <b>학생에게 공유</b>
+                      </div>
+                      <p className="hint">공유 › 공개 링크를 과제 공지에 넣고, 아래 안내 문안을 함께 붙이면 됩니다.</p>
+                      <pre>{notice}</pre>
+                      <div className="row end"><Copy text={notice} label="학생 안내 문안 복사" /></div>
                     </div>
-                  ))}
-                  <div className="field mt">
-                    <b>③ 학생에게 공유</b>
-                    <p className="hint">공유 › 공개 링크를 과제 공지에 넣고, 아래 안내 문안을 함께 붙이면 됩니다.</p>
-                    <pre>{notice}</pre>
-                    <div className="row end"><Copy text={notice} label="학생 안내 문안 복사" /></div>
-                  </div>
-                  <div className="field pdf-callout mt">
-                    <b>④ PDF로 저장 · 문서 내려받기</b>
-                    <p className="hint">교수자 보관용 선수 개념 설계서와 과제 공지에 첨부할 학생용 학습 가이드를 A4 PDF로 저장합니다.</p>
-                    <div className="row gap mt-sm">
-                      <button type="button" className="primary" onClick={() => setExportOpen(true)}>
-                        A4 미리보기 · PDF 저장 열기
-                      </button>
-                      <button type="button" className="ghost" onClick={quickProfessorPdf}>
-                        교수자 설계서 바로 인쇄/PDF
-                      </button>
-                      <button type="button" className="ghost" onClick={quickStudentPdf}>
-                        학생 학습 가이드 바로 인쇄/PDF
-                      </button>
+                    <div className="field pdf-callout mt">
+                      <div className="publish-head">
+                        <span className="num-pill">4</span>
+                        <b>PDF로 저장 · 문서 내려받기</b>
+                      </div>
+                      <p className="hint">교수자 보관용 선수 개념 설계서와 과제 공지에 첨부할 학생용 학습 가이드를 A4 PDF로 저장합니다.</p>
+                      <div className="row gap mt-sm">
+                        <button type="button" className="primary ico-btn" onClick={() => setExportOpen(true)}>
+                          <FileDown size={15} strokeWidth={1.85} />
+                          <span>A4 미리보기 · PDF 저장 열기</span>
+                        </button>
+                        <button type="button" className="ghost ico-btn" onClick={quickProfessorPdf}>
+                          <Printer size={15} strokeWidth={1.85} />
+                          <span>교수자 설계서 바로 인쇄/PDF</span>
+                        </button>
+                        <button type="button" className="ghost ico-btn" onClick={quickStudentPdf}>
+                          <Printer size={15} strokeWidth={1.85} />
+                          <span>학생 학습 가이드 바로 인쇄/PDF</span>
+                        </button>
+                      </div>
                     </div>
+                  </section>
+                  <div className="step-footer">
+                    <button type="button" className="ghost ico-btn" onClick={() => goTab("try")}>
+                      <ArrowLeft size={15} strokeWidth={1.85} />
+                      <span>이전: 학생 체험 · 튜닝</span>
+                    </button>
+                    <button type="button" className="primary ico-btn" onClick={() => goTab("report")}>
+                      <span>다음: 수업 뒤 학급 분석 · 보강</span>
+                      <ArrowRight size={15} strokeWidth={1.85} />
+                    </button>
                   </div>
-                </section>
+                </>
               )}
 
               <div hidden={resultTab !== "report"}>
@@ -890,6 +1052,16 @@ export default function Page() {
                   busy={busy}
                   onCreateFollowupTutor={handleCreateFollowupTutor}
                 />
+                <div className="step-footer">
+                  <button type="button" className="ghost ico-btn" onClick={() => goTab("publish")}>
+                    <ArrowLeft size={15} strokeWidth={1.85} />
+                    <span>이전: 배포 · PDF 저장</span>
+                  </button>
+                  <button type="button" className="ghost ico-btn" onClick={() => goTab("plan")}>
+                    <Layers size={15} strokeWidth={1.85} />
+                    <span>개념 설계로 돌아가기</span>
+                  </button>
+                </div>
               </div>
             </>
           )}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AlertCircle, BookOpen, ChevronRight, CornerDownRight, CornerUpRight, FileDown, Flag, Pencil, Plus, Trash2, Wand2 } from "lucide-react";
 import type { Built, Check, Plan, PlanStep } from "@/lib/v6-types";
 import QualityGateBadge from "./QualityGateBadge";
 
@@ -15,9 +16,10 @@ export type ConceptPlanCardProps = {
   reviseNote: string;
   onSaveSteps: (nextSteps: PlanStep[]) => Promise<void>;
   onReviseByRequest: (request: string) => Promise<void>;
-  onGoTry: () => void;
-  onGoPublish: () => void;
-  onEditInput: () => void;
+  // 하단 단계 이동 버튼은 app/page.tsx의 통합 단계 전환 바로 옮겼습니다. 호출부 호환을 위해 선택 prop으로만 남깁니다.
+  onGoTry?: () => void;
+  onGoPublish?: () => void;
+  onEditInput?: () => void;
   onOpenExport: () => void;
 };
 
@@ -42,11 +44,17 @@ function SourceBadge({ step, isTask }: { step: PlanStep; isTask: boolean }) {
   if (source) {
     return (
       <span className={`flow-badge is-source ${step.source_verified ? "is-verified" : ""}`} title={step.source_verified ? "쪽수 검증 통과" : "검증되지 않은 근거"}>
+        <BookOpen size={12} strokeWidth={1.85} aria-hidden="true" />
         근거: {source}
       </span>
     );
   }
-  if (!isTask && step.out_of_scope) return <span className="flow-badge is-out">범위 외 선수 개념 · 사전 학습 필요</span>;
+  if (!isTask && step.out_of_scope) return (
+    <span className="flow-badge is-out">
+      <AlertCircle size={12} strokeWidth={1.85} aria-hidden="true" />
+      범위 외 선수 개념 · 사전 학습 필요
+    </span>
+  );
   return null;
 }
 
@@ -61,9 +69,6 @@ export default function ConceptPlanCard({
   reviseNote,
   onSaveSteps,
   onReviseByRequest,
-  onGoTry,
-  onGoPublish,
-  onEditInput,
   onOpenExport,
 }: ConceptPlanCardProps) {
   const [editing, setEditing] = useState(false);
@@ -136,6 +141,7 @@ export default function ConceptPlanCard({
 
   return (
     <section className="card" id="plan">
+      <style>{FLOW_CSS}</style>
       <div className="row between">
         <div>
           <p className="who">교수님이 확인할 것 · {version}</p>
@@ -144,10 +150,12 @@ export default function ConceptPlanCard({
         <div className="row gap">
           {!editing ? (
             <>
-              <button type="button" className="ghost" disabled={!!busy} onClick={() => { setDraft(cloneSteps(plan.steps)); setEditing(true); }}>
+              <button type="button" className="ghost icon-btn" disabled={!!busy} onClick={() => { setDraft(cloneSteps(plan.steps)); setEditing(true); }}>
+                <Pencil size={14} strokeWidth={1.85} aria-hidden="true" />
                 단계 편집
               </button>
-              <button type="button" className="primary" onClick={onOpenExport}>
+              <button type="button" className="primary icon-btn" onClick={onOpenExport}>
+                <FileDown size={14} strokeWidth={1.85} aria-hidden="true" />
                 PDF 미리보기 · 저장
               </button>
             </>
@@ -176,17 +184,19 @@ export default function ConceptPlanCard({
 
       {!editing ? (
         <div className="flow-wrap">
-          <style>{FLOW_CSS}</style>
           <div className="flow-summary" aria-label="학습 흐름 요약">
             <span className="flow-pill">선수 개념 {concepts.length}개</span>
-            <span className="flow-arrow" aria-hidden="true">→</span>
+            <ChevronRight className="flow-arrow" size={13} strokeWidth={1.85} aria-hidden="true" />
             {branchCount > 0 && (
               <>
                 <span className="flow-pill is-branch">막히면 기초 질문 분기 {branchCount}곳</span>
-                <span className="flow-arrow" aria-hidden="true">→</span>
+                <ChevronRight className="flow-arrow" size={13} strokeWidth={1.85} aria-hidden="true" />
               </>
             )}
-            <span className="flow-pill is-task">★ 최종 과제</span>
+            <span className="flow-pill is-task">
+              <Flag size={12} strokeWidth={1.85} aria-hidden="true" />
+              최종 과제
+            </span>
             {audit?.checked && (
               <span className="flow-audit">
                 <span className="flow-pill is-source">
@@ -224,9 +234,15 @@ export default function ConceptPlanCard({
                     <p className="flow-question">{s.question}</p>
                     {hasBranch && (
                       <div className="foundation-branch">
-                        <span className="foundation-tag">↘ 막히면 더 쉬운 기초 질문으로</span>
+                        <span className="foundation-tag">
+                          <CornerDownRight size={13} strokeWidth={1.85} aria-hidden="true" />
+                          막히면 더 쉬운 기초 질문으로
+                        </span>
                         <p className="foundation-question">{s.foundation!.question}</p>
-                        <span className="foundation-return">답하면 본 개념으로 복귀 ↗</span>
+                        <span className="foundation-return">
+                          <CornerUpRight size={13} strokeWidth={1.85} aria-hidden="true" />
+                          답하면 본 개념으로 복귀
+                        </span>
                       </div>
                     )}
                   </div>
@@ -236,7 +252,9 @@ export default function ConceptPlanCard({
             {tasks.map((s) => (
               <li key={s.id} className="flow-step is-task">
                 <div className="flow-rail" aria-hidden="true">
-                  <span className="flow-num">★</span>
+                  <span className="flow-num">
+                    <Flag size={13} strokeWidth={1.85} />
+                  </span>
                 </div>
                 <div className="flow-body">
                   <div className="flow-head">
@@ -254,8 +272,9 @@ export default function ConceptPlanCard({
         <div className="mt">
           <div className="row between">
             <span className="hint">개념명·질문·기대 답을 고치면 SNOWCHAT 시스템 프롬프트가 자동으로 다시 조립됩니다.</span>
-            <button type="button" className="chip strong" onClick={addConceptStep}>
-              + 선수 개념 추가
+            <button type="button" className="chip strong icon-btn" onClick={addConceptStep}>
+              <Plus size={14} strokeWidth={1.85} aria-hidden="true" />
+              선수 개념 추가
             </button>
           </div>
           <ol className="ladder">
@@ -263,7 +282,7 @@ export default function ConceptPlanCard({
               const isTask = s.kind === "task";
               return (
                 <li key={idx} className={isTask ? "task" : ""}>
-                  <span className="n">{isTask ? "★" : idx + 1}</span>
+                  <span className="n">{isTask ? <Flag size={13} strokeWidth={1.85} aria-label="최종 과제" /> : idx + 1}</span>
                   <div style={{ flex: 1, minWidth: 0, display: "grid", gap: 8 }}>
                     <div className="row between">
                       <input
@@ -281,10 +300,11 @@ export default function ConceptPlanCard({
                       {!isTask && (
                         <button
                           type="button"
-                          className="ghost"
+                          className="ghost icon-btn"
                           disabled={draft.length <= 1}
                           onClick={() => setDraft((list) => renumberSteps(list.filter((_, j) => j !== idx)))}
                         >
+                          <Trash2 size={13} strokeWidth={1.85} aria-hidden="true" />
                           삭제
                         </button>
                       )}
@@ -406,30 +426,26 @@ export default function ConceptPlanCard({
               onChange={(e) => setReviseInput(e.target.value)}
               placeholder="예: 1단계 개념 질문을 더 쉽게 바꿔 줘"
             />
-            <button type="button" className="primary" disabled={!!busy || !reviseInput.trim()} onClick={submitRevise}>
+            <button type="button" className="primary icon-btn" disabled={!!busy || !reviseInput.trim()} onClick={submitRevise}>
+              <Wand2 size={14} strokeWidth={1.85} aria-hidden="true" />
               {busy ? "반영 중…" : "수정 반영"}
             </button>
           </div>
         </details>
       )}
-
-      <div className="row gap mt">
-        <button type="button" className="primary" onClick={onGoTry}>학생 입장에서 써 보기 ↓</button>
-        <button type="button" className="ghost" onClick={onGoPublish}>SNOWCHAT에 올리기 · PDF ↓</button>
-        <button type="button" className="ghost" onClick={onEditInput}>← 과제 내용 고치기</button>
-      </div>
     </section>
   );
 }
 
-// 보기 모드 전용 플로우 스타일. 기존 .ladder(편집 모드)와 겹치지 않게 flow-/foundation- 접두사만 쓴다.
+// 플로우 스타일(보기 모드)과 아이콘 버튼 정렬. 기존 .ladder(편집 모드)와 겹치지 않게 flow-/foundation- 접두사만 쓴다.
 const FLOW_CSS = `
 .flow-wrap { margin-top: 14px; }
 .flow-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--line, #dfe4ee); border-radius: 10px; background: var(--bg, #f5f7fb); font-size: .82rem; }
-.flow-pill { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line, #dfe4ee); color: var(--ink, #14213d); font-weight: 600; white-space: nowrap; }
+.icon-btn { display: inline-flex; align-items: center; gap: 5px; }
+.flow-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line, #dfe4ee); color: var(--ink, #14213d); font-weight: 600; white-space: nowrap; }
 .flow-pill.is-branch { background: var(--skip-soft, #fff4d6); border-color: #f0d79a; color: var(--skip, #8a6100); }
 .flow-pill.is-task { background: var(--brand-soft, #e8eefc); border-color: #b9c8ef; color: var(--brand, #12389a); }
-.flow-arrow { color: var(--muted, #5b6577); font-weight: 700; }
+.flow-arrow { flex: none; color: var(--muted, #5b6577); }
 .flow-ladder { list-style: none; margin: 14px 0 0; padding: 0; }
 .flow-step { position: relative; display: grid; grid-template-columns: 36px 1fr; gap: 12px; padding-bottom: 16px; }
 .flow-step:last-child { padding-bottom: 0; }
@@ -439,16 +455,16 @@ const FLOW_CSS = `
 .flow-body { min-width: 0; padding: 10px 14px 12px; border: 1px solid var(--line, #dfe4ee); border-radius: 12px; background: var(--card, #fff); }
 .flow-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
 .flow-title { margin: 0 6px 0 0; font-weight: 700; font-size: .98rem; color: var(--ink, #14213d); }
-.flow-badge { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: .72rem; font-weight: 700; background: var(--brand-soft, #e8eefc); color: var(--brand, #12389a); }
+.flow-badge { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 6px; font-size: .72rem; font-weight: 700; background: var(--brand-soft, #e8eefc); color: var(--brand, #12389a); }
 .flow-badge.is-branch { background: var(--skip-soft, #fff4d6); color: var(--skip, #8a6100); }
 .flow-badge.is-task { background: #fff; border: 1px solid #b9c8ef; }
 .flow-label { margin: 0; font-size: .74rem; color: var(--muted, #5b6577); font-weight: 600; }
 .flow-question { margin: 2px 0 0; font-size: .93rem; line-height: 1.55; color: var(--ink, #14213d); font-weight: 500; white-space: pre-wrap; }
 .foundation-branch { position: relative; margin: 10px 0 0 18px; padding: 8px 12px; border: 1px dashed #e3c77c; border-left: 3px solid #e0b84a; border-radius: 8px; background: var(--skip-soft, #fff4d6); }
 .foundation-branch::before { content: ""; position: absolute; left: -18px; top: -10px; width: 15px; height: 24px; border-left: 2px solid #e0b84a; border-bottom: 2px solid #e0b84a; border-bottom-left-radius: 8px; }
-.foundation-tag { display: inline-block; font-size: .74rem; font-weight: 700; color: var(--skip, #8a6100); }
+.foundation-tag { display: inline-flex; align-items: center; gap: 5px; font-size: .74rem; font-weight: 700; color: var(--skip, #8a6100); }
 .foundation-question { margin: 3px 0 4px; font-size: .88rem; line-height: 1.5; color: var(--ink, #14213d); white-space: pre-wrap; }
-.foundation-return { display: inline-block; font-size: .72rem; color: var(--pass, #17794a); font-weight: 600; }
+.foundation-return { display: inline-flex; align-items: center; gap: 5px; font-size: .72rem; color: var(--pass, #17794a); font-weight: 600; }
 .flow-audit { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 .flow-pill.is-source { background: var(--pass-soft, #e6f4ec); border-color: #cfe6d9; color: var(--pass, #17794a); }
 .flow-pill.is-out { background: #fff1e0; border-color: #f3c99a; color: #9a4d00; }

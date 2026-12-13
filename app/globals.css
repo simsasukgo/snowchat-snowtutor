@@ -280,24 +280,51 @@ label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
 .stage-inner { max-width: 1040px; margin: 0 auto; }
 .ws-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .ws-head-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
-.ws-head-title h1 { font-size: 21px; color: var(--ink); margin: 0; }
+.ws-head-title h1 { font-size: 20px; color: var(--ink); margin: 0; letter-spacing: -0.02em; }
 .ws-course { font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); }
 .ws-ver { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: #eef1f6; color: var(--ink); }
 .ws-mock { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--skip-soft); color: var(--skip); }
 .mt-sm { margin-top: 8px; }
 .pdf-callout { background: linear-gradient(135deg, #f3f6ff 0%, #fbfcff 100%); border-color: #bac9ef; }
-.workspace-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 0 14px; padding: 5px; background: #e9edf6; border-radius: 12px; }
-.workspace-tabs button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; border: 0; border-radius: 9px; background: transparent; padding: 9px 12px; text-align: left; color: var(--muted); font-size: 13.5px; font-weight: 600; transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
-.workspace-tabs button small { font-size: 11.5px; font-weight: 500; opacity: 0.85; }
-.workspace-tabs button:hover { color: var(--ink); }
-.workspace-tabs button.on { background: #fff; color: var(--brand); box-shadow: 0 1px 4px rgba(20, 33, 61, 0.1); }
-.workspace-tabs button.on small { color: var(--brand); }
+.ico-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.ico-inline { display: inline-flex; align-items: center; gap: 6px; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+/* 통합 5단계 워크플로우 레일 */
+.step-rail { display: flex; align-items: center; gap: 4px; margin: 0 0 16px; padding: 5px; background: #eef1f7; border: 1px solid #e1e6f0; border-radius: 13px; overflow-x: auto; }
+.step-rail-sep { flex: none; color: #b1bacb; display: inline-flex; align-items: center; }
+.step-btn { flex: 1; min-width: 112px; display: flex; align-items: center; gap: 9px; border: 0; border-radius: 9px; background: transparent; padding: 8px 11px; text-align: left; color: var(--muted); font-size: 13px; font-weight: 600; transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
+.step-btn:hover:not(:disabled) { color: var(--ink); background: rgba(255, 255, 255, 0.55); }
+.step-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.step-btn .step-ico { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: #e2e7f2; color: #5b657a; transition: background 0.15s, color 0.15s; }
+.step-btn .step-txt { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.step-btn .step-txt strong { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step-btn .step-txt small { font-size: 11px; font-weight: 500; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step-btn.done .step-ico { background: var(--pass-soft); color: var(--pass); }
+.step-btn.on { background: #fff; color: var(--brand); box-shadow: 0 1px 4px rgba(20, 33, 61, 0.1); }
+.step-btn.on .step-ico { background: var(--brand); color: #fff; }
+.step-btn.on .step-txt small { color: var(--brand); }
+
+/* 단계 하단 이전/다음 전환 바 */
+.step-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding: 14px 18px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.step-footer-hint { font-size: 12.5px; color: var(--muted); }
+
+/* 입력 화면 2열 그리드 & 선택 맥락 그룹 */
+.form-grid-2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; }
+.context-box { margin-top: 16px; padding: 14px 16px; border: 1px solid #e2e7f2; border-radius: 12px; background: #f9fafd; }
+.context-box-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.context-box-head strong { font-size: 13.5px; color: var(--ink); }
+.num-pill { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); font-size: 12px; font-weight: 800; margin-right: 6px; vertical-align: middle; }
+.publish-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.publish-head b { font-size: 14px; }
+
 [hidden] { display: none !important; }
-.upload-drop { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border: 1.5px dashed #c4cfe4; border-radius: 12px; background: #f8faff; transition: border-color 0.15s, background 0.15s; }
+.upload-drop { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 15px; border: 1.5px dashed #c4cfe4; border-radius: 12px; background: #f8faff; transition: border-color 0.15s, background 0.15s; }
 .upload-drop.over { border-color: var(--brand); background: var(--brand-soft); }
 .upload-meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: var(--pass-soft); color: var(--pass); font-size: 13px; }
 @media (max-width: 860px) {
-  .workspace-tabs { grid-template-columns: repeat(2, 1fr); }
+  .form-grid-2 { grid-template-columns: 1fr; }
   .app-shell { flex-direction: column; }
   .main-stage { width: 100%; padding: 16px 16px 48px; }
 }

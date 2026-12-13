@@ -2,6 +2,7 @@
 
 // 강의자료 첨부 (Grounded Concept RAG). 슬라이드 용어·쪽수를 근거로 선수 개념을 만들 때 씁니다.
 import { useRef, useState } from "react";
+import { BookOpen, FilePlus2, FileText, Upload, X } from "lucide-react";
 import type { Material } from "@/lib/types";
 
 export type MaterialUploadBoxProps = {
@@ -116,14 +117,19 @@ export default function MaterialUploadBox({ materials, onChange, sampleHint = ""
     <div className="mub">
       <div className="mub-top">
         <div className="mub-title">
-          <b>강의자료 첨부</b>
+          <b className="mub-head">
+            <BookOpen size={15} strokeWidth={1.85} aria-hidden="true" />
+            강의자료 첨부
+          </b>
           <span>선택 · 슬라이드 용어·쪽수 근거로 선수 개념 생성</span>
         </div>
         <div className="mub-actions">
-          <button type="button" className="ghost" disabled={locked} onClick={addSample}>
+          <button type="button" className="ghost icon-btn" disabled={locked} onClick={addSample}>
+            <FilePlus2 size={14} strokeWidth={1.85} aria-hidden="true" />
             예시 슬라이드 넣기
           </button>
-          <button type="button" className="ghost" disabled={locked} onClick={() => fileRef.current?.click()}>
+          <button type="button" className="ghost icon-btn" disabled={locked} onClick={() => fileRef.current?.click()}>
+            <Upload size={14} strokeWidth={1.85} aria-hidden="true" />
             {uploading ? "읽는 중…" : "PDF·TXT·MD 업로드"}
           </button>
           <input
@@ -145,6 +151,7 @@ export default function MaterialUploadBox({ materials, onChange, sampleHint = ""
           {materials.map((m) => (
             <li key={m.name} className={SAMPLE_NAMES.has(m.name) ? "is-sample" : ""}>
               {SAMPLE_NAMES.has(m.name) && <em>예시</em>}
+              <FileText size={13} strokeWidth={1.85} aria-hidden="true" />
               <span>
                 {m.name} · {m.pages.length}쪽
               </span>
@@ -154,7 +161,7 @@ export default function MaterialUploadBox({ materials, onChange, sampleHint = ""
                 disabled={locked}
                 onClick={() => onChange(materials.filter((x) => x.name !== m.name))}
               >
-                ×
+                <X size={13} strokeWidth={1.85} aria-hidden="true" />
               </button>
             </li>
           ))}
@@ -184,6 +191,12 @@ export default function MaterialUploadBox({ materials, onChange, sampleHint = ""
           font-size: 14px;
           color: var(--ink);
         }
+        .mub-head,
+        .icon-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+        }
         .mub-title span {
           font-size: 12px;
           color: var(--muted);
@@ -203,7 +216,7 @@ export default function MaterialUploadBox({ materials, onChange, sampleHint = ""
         .mub-chips li {
           display: inline-flex;
           align-items: center;
-          gap: 6px;
+          gap: 5px;
           padding: 3px 4px 3px 10px;
           border: 1px solid var(--line);
           border-radius: 999px;
@@ -233,8 +246,8 @@ export default function MaterialUploadBox({ materials, onChange, sampleHint = ""
           height: 20px;
           border-radius: 50%;
           padding: 0;
-          line-height: 1;
-          font-size: 14px;
+          display: inline-grid;
+          place-items: center;
         }
         .mub-chips button:hover:not(:disabled) {
           background: rgba(0, 0, 0, 0.06);
