@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Built, Check, Plan, PlanStep } from "@/lib/v6-types";
+import QualityGateBadge from "./QualityGateBadge";
 
 export type ConceptPlanCardProps = {
   title: string;
@@ -169,6 +170,7 @@ export default function ConceptPlanCard({
       </p>
 
       {scope?.trim() && <p className="hint">반영한 수업 범위: {scope}</p>}
+      {built.qualityReport && <QualityGateBadge report={built.qualityReport} />}
       {reviseNote && <p className="ok mt-sm">{reviseNote}</p>}
       {editing && saveError && <p className="error" role="alert">{saveError}</p>}
 

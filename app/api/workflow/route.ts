@@ -71,6 +71,7 @@ export async function POST(req: Request) {
       suggested: ic?.problems?.length ? template.recommendedQuestions(ic.problems) : [],
       validation: res.data?.bundle?.validation ?? null,
       sourceAudit: res.data?.sourceAudit ?? s.state.source_audit ?? null,
+      qualityReport: res.data?.qualityReport ?? s.state.quality_report ?? null,
       session: s,
     });
   } catch (e) {

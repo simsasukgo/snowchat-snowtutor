@@ -201,6 +201,7 @@ export default function Page() {
           extraRules: [],
           notice: V6_NOTICE,
           sourceAudit: r.sourceAudit ?? null,
+          qualityReport: r.qualityReport ?? null,
         };
         const created = createProject({ form: activeForm, built: nextBuilt, session: r.session, note: overrideForm ? "학급 막힘 보강 튜터" : "선수 개념 생성" });
         setProjects((prev) => upsertProject(prev, created));
@@ -384,6 +385,7 @@ export default function Page() {
     let nextSession = target.session;
     let basePrompt = target.built.systemPrompt;
     let nextSourceAudit = target.built.sourceAudit ?? null;
+    let nextQualityReport = target.built.qualityReport ?? null;
 
     // 기존 workflow 세션이 있으면 P6 수정 노드를 호출해 단계표·지침을 함께 갱신한다.
     if (target.session) {
@@ -395,6 +397,7 @@ export default function Page() {
           nextSession = wfRes.session;
           if (wfRes.systemPrompt) basePrompt = wfRes.systemPrompt;
           if (wfRes.sourceAudit !== undefined) nextSourceAudit = wfRes.sourceAudit ?? nextSourceAudit;
+          if (wfRes.qualityReport !== undefined) nextQualityReport = wfRes.qualityReport ?? nextQualityReport;
         }
       } catch {
         // 세션 수정이 불가능한 경우 보완 규칙 재조립으로 안전하게 이어간다.
@@ -420,6 +423,7 @@ export default function Page() {
       extraRules: nextRules,
       systemPrompt: reassembled.systemPrompt,
       sourceAudit: nextSourceAudit,
+      qualityReport: nextQualityReport,
     };
     const updated = pushVersionSnapshot(target, nextBuilt, `${notePrefix}: ${feedback}`, reassembled.session);
     setProjects((prev) => upsertProject(prev, updated));

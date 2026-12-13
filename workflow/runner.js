@@ -12,6 +12,7 @@ const { assembleBundle, extractSystemPrompt, validateBundle, validateStepPlan, r
 const { fillTemplate } = require('./template');
 const { same, nums, labels, letters, vertexOrder, mainAnswer } = require('./values');
 const { normalizeMaterials, retrieveRelevantPages, verifyStepSources, enrichMockPlanWithSources } = require('./materials');
+const { evaluatePlanQuality, formatRepairFeedback, buildQualityReport } = require('./quality');
 const mock = require('./mock');
 
 /* ------------------------------------------------------------------ */
@@ -184,14 +185,35 @@ function createRunner(opts = {}) {
     return plan;
   }
 
-  /** P4 결과의 최종 답·마지막 단계 기대 답이 P3 검산 답과 같은지 확인하고, 다르면 한 번 다시 만든다. */
-  async function planOneChecked(solved, intent, trace) {
-    const ok = (p) => same(p.final_answer, solved.check.final_answer) && p.steps?.length && same(p.steps[p.steps.length - 1].expected, solved.check.final_answer);
-    let plan = await planOne(solved, intent, trace);
-    if (ok(plan)) return plan;
-    trace.push({ node: 'P4', model: 'rule', ms: 0, ok: false, note: '최종 답이 검산 답과 달라 다시 생성' });
-    plan = await planOne(solved, intent, trace);
-    return ok(plan) ? plan : { ...plan, drift: true };
+  /**
+   * P4 자동 품질 검증·자가 복구 게이트(Self-Healing):
+   * 5개 도메인 규칙(최종 답 일치·답 노출 0건·미계산 식 차단·기초 중복 차단·출처 일치)을 코드로 검사하고,
+   * 위반이 걸리면 사유(quality_feedback)를 넣어 자동 재생성한다(품질 위반 최대 2회, 최종 답 불일치 1회).
+   */
+  async function planOneChecked(solved, intent, trace, { materials = [], maxQualityRetries = 2 } = {}) {
+    let currentIntent = intent;
+    let plan = null;
+    let evalRes = null;
+    let attempts = 0;
+    const maxAttempts = 1 + maxQualityRetries;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      attempts = attempt;
+      plan = await planOne(solved, currentIntent, trace);
+      evalRes = evaluatePlanQuality(plan, { check: solved.check, solution: solved.solution, materials });
+      if (evalRes.passed) {
+        return { plan, qualityReport: buildQualityReport(evalRes, { attempts, needsConfirm: false }) };
+      }
+      // 최종 답 불일치(치명 위반)는 기존 정책대로 최대 1회 재시도(총 2회) 후 교수 확인으로 넘긴다.
+      const limit = evalRes.hasFatal ? Math.min(2, maxAttempts) : maxAttempts;
+      if (attempt >= limit) break;
+      const summary = evalRes.violations.map((v) => v.detail).slice(0, 3).join(' / ');
+      trace.push({ node: 'P4', model: 'rule', ms: 0, ok: false, note: `자동 품질 게이트 위반(${evalRes.violations.length}건)으로 재시도: ${summary}` });
+      currentIntent = { ...intent, quality_feedback: formatRepairFeedback(evalRes.violations) };
+    }
+
+    const qualityReport = buildQualityReport(evalRes, { attempts, needsConfirm: true });
+    return { plan: evalRes.hasFatal ? { ...plan, drift: true } : plan, qualityReport };
   }
 
   async function assemble(intentConfig, checks, plans, trace, changes = []) {
@@ -255,23 +277,25 @@ function createRunner(opts = {}) {
     }
     const grounded = await pool(solved, 3, async (s) => {
       const { intent: gIntent, retrieved } = groundForP4(session, ic.intent, s);
-      const rawPlan = await planOneChecked(s, gIntent, trace);
-      if (rawPlan.drift) return { plan: rawPlan, audit: null };
-      return verifyPlanSources(rawPlan, session, retrieved.pages);
+      const { plan: rawPlan, qualityReport } = await planOneChecked(s, gIntent, trace, { materials: session.state.materials || [] });
+      if (rawPlan.drift) return { plan: rawPlan, audit: null, qualityReport };
+      const verified = verifyPlanSources(rawPlan, session, retrieved.pages);
+      return { ...verified, qualityReport };
     });
     const plans = grounded.map((g) => g.plan);
     const sourceAudit = grounded.find((g) => g.audit)?.audit || null;
-    // 안전장치: P4가 최종 답을 검산 답과 다르게 바꾸면 한 번 다시 만들고, 그래도 다르면 교수자 확인으로 멈춘다.
+    const qualityReport = grounded[0]?.qualityReport || null;
+    // 안전장치: P4가 최종 답을 검산 답과 다르게 바꾸면 다시 만들고, 그래도 다르면 교수자 확인으로 멈춘다.
     const drifted = plans.filter((p) => p.drift);
     if (drifted.length) {
       const items = drifted.map((p) => ({ ...solved.find((s) => s.problem.no === p.no).check, status: 'uncertain', note: `단계표의 최종 답(${p.final_answer})이 검산 답과 달라 멈췄습니다` }));
       session.state.pending = items;
-      return { outcome: 'confirm', reply: confirmReply(items), data: { intent_config: ic, checks } };
+      return { outcome: 'confirm', reply: confirmReply(items), data: { intent_config: ic, checks, qualityReport } };
     }
     const planIssues = Object.fromEntries(plans.map((p) => [p.no, validateStepPlan(p, solved.find((s) => s.problem.no === p.no).solution)]));
     const bundle = await assemble(ic, checks, plans, trace);
-    Object.assign(session.state, { plans, bundle, pending: null, source_audit: sourceAudit });
-    return { outcome: 'bundle', reply: bundle.text, data: { intent_config: ic, checks, plans, planIssues, bundle, sourceAudit } };
+    Object.assign(session.state, { plans, bundle, pending: null, source_audit: sourceAudit, quality_report: qualityReport });
+    return { outcome: 'bundle', reply: bundle.text, data: { intent_config: ic, checks, plans, planIssues, bundle, sourceAudit, qualityReport } };
   }
 
   /** 수정 요청 경로 (P6) */
@@ -315,25 +339,27 @@ function createRunner(opts = {}) {
       }
       const groundedNew = await pool(solved, 3, async (s) => {
         const { intent: gIntent, retrieved } = groundForP4(session, intent, s);
-        const rawPlan = await planOneChecked(s, gIntent, trace);
-        if (rawPlan.drift) return { plan: rawPlan, audit: null };
-        return verifyPlanSources(rawPlan, session, retrieved.pages);
+        const { plan: rawPlan, qualityReport } = await planOneChecked(s, gIntent, trace, { materials: st.materials || [] });
+        if (rawPlan.drift) return { plan: rawPlan, audit: null, qualityReport };
+        const verified = verifyPlanSources(rawPlan, session, retrieved.pages);
+        return { ...verified, qualityReport };
       });
       const newPlans = groundedNew.map((g) => g.plan);
       const newAudit = groundedNew.find((g) => g.audit)?.audit;
       if (newAudit) st.source_audit = newAudit;
+      if (groundedNew[0]?.qualityReport) st.quality_report = groundedNew[0].qualityReport;
       const drifted = newPlans.filter((p) => p.drift);
       if (drifted.length) {
         const items = drifted.map((p) => ({ ...solved.find((s) => s.problem.no === p.no).check, status: 'uncertain', note: `단계표의 최종 답(${p.final_answer})이 검산 답과 달라 멈췄습니다` }));
         st.pending = items;
-        return { outcome: 'confirm', reply: confirmReply(items), data: { changes, warnings, checks } };
+        return { outcome: 'confirm', reply: confirmReply(items), data: { changes, warnings, checks, qualityReport: st.quality_report || null } };
       }
       plans = [...plans.filter((p) => !recheckNos.has(p.no)), ...newPlans];
     }
     plans.sort((a, b) => a.no - b.no);
     const bundle = await assemble(ic, checks, plans, trace, [...changes, ...warnings]);
     Object.assign(st, { intent_config: ic, plans, bundle });
-    return { outcome: 'revised', reply: bundle.text, data: { intent_config: ic, checks, plans, changes, warnings, bundle, sourceAudit: st.source_audit || null } };
+    return { outcome: 'revised', reply: bundle.text, data: { intent_config: ic, checks, plans, changes, warnings, bundle, sourceAudit: st.source_audit || null, qualityReport: st.quality_report || null } };
   }
 
   /** 자동 점검(E-5, Should) — 가상 학생 3종을 만든 튜터에 보낸다 */
