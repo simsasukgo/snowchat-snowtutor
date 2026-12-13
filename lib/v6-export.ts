@@ -1,4 +1,5 @@
 // v6 선수 개념 튜터용 교수자 설계서 · 학생 학습 가이드 PDF 저장 및 파일 내려받기 유틸.
+import { splitAnswerLines } from "./answer-lines";
 import { SMALL_SAMPLE, type ClassReport, type StepStat } from "./report";
 import { V6_NOTICE, type Built, type Form, type PlanStep, type V6ExportSections } from "./v6-types";
 
@@ -276,7 +277,7 @@ export function buildStudentGuideHtml(data: V6ExportPayload): string {
   const body = `${cover(data, "SNOW 튜터랩 · 학생 배부용 학습 가이드", `${data.title} — AI 튜터와 함께 풀기`)}
 <section>
 <h2>과제 안내</h2>
-<div class="quote">${esc(form.problem)}</div>
+<div class="quote">${esc(splitAnswerLines(form.problem).problem)}</div>
 <p>${esc(notice)}</p>
 </section>
 <section>
