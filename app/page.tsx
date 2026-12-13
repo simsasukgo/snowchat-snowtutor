@@ -4,8 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import ConceptPlanCard from "@/components/ConceptPlanCard";
 import ClassReport from "@/components/ClassReport";
 import ExportModal from "@/components/ExportModal";
+import MaterialUploadBox from "@/components/MaterialUploadBox";
 import StudentTutorTuning, { type TunedMsg } from "@/components/StudentTutorTuning";
 import TutorSidebar from "@/components/TutorSidebar";
+import { splitAnswerLines } from "@/lib/answer-lines";
 import { checkGuardrail } from "@/lib/guardrail";
 import { SAMPLES } from "@/lib/samples";
 import type { Material, Msg } from "@/lib/types";
@@ -108,7 +110,7 @@ export default function Page() {
   const [chat, setChat] = useState<TunedMsg[]>([]);
   const [reviseNote, setReviseNote] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
-  const [uploadedFile, setUploadedFile] = useState<{ name: string; pages: number; chars: number } | null>(null);
+  const [uploadedFile, setUploadedFile] = useState<{ name: string; pages: number; chars: number; answerRemoved: boolean } | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -183,6 +185,7 @@ export default function Page() {
         message,
         session: prevSession,
         classScope: prevSession ? undefined : activeForm.scope,
+        materials: prevSession ? undefined : (activeForm.materials ?? []),
       });
       setPendingSession(r.session);
       if (r.outcome === "bundle" || r.outcome === "revised") {
@@ -197,6 +200,7 @@ export default function Page() {
           mock: r.mock,
           extraRules: [],
           notice: V6_NOTICE,
+          sourceAudit: r.sourceAudit ?? null,
           qualityReport: r.qualityReport ?? null,
         };
         const created = createProject({ form: activeForm, built: nextBuilt, session: r.session, note: overrideForm ? "학급 막힘 보강 튜터" : "선수 개념 생성" });
@@ -259,15 +263,19 @@ export default function Page() {
       const first = mats[0];
       const totalPages = mats.reduce((sum, m) => sum + m.pages.length, 0);
       const totalChars = mats.reduce((sum, m) => sum + m.chars, 0);
+      // 파일의 정답 줄은 문항(학생 배부용에 인쇄됨)에서 빼고, 값이 하나면 정답 칸에 넣는다.
+      const split = splitAnswerLines(text);
       setForm((prev) => ({
         ...prev,
         title: prev.title.trim() || first.name,
-        problem: text.slice(0, 6000),
+        problem: split.problem.slice(0, 6000),
+        answer: prev.answer.trim() || (split.answers.length === 1 ? split.answers[0] : ""),
       }));
       setUploadedFile({
         name: mats.length > 1 ? `${first.name} 외 ${mats.length - 1}개` : first.name,
         pages: totalPages,
         chars: totalChars,
+        answerRemoved: split.removed,
       });
       if (skipped.length) {
         setError(`일부 파일은 건너뛰었습니다: ${skipped.join(", ")}`);
@@ -376,6 +384,7 @@ export default function Page() {
     let nextChecks = target.built.checks;
     let nextSession = target.session;
     let basePrompt = target.built.systemPrompt;
+    let nextSourceAudit = target.built.sourceAudit ?? null;
     let nextQualityReport = target.built.qualityReport ?? null;
 
     // 기존 workflow 세션이 있으면 P6 수정 노드를 호출해 단계표·지침을 함께 갱신한다.
@@ -387,6 +396,7 @@ export default function Page() {
           nextChecks = wfRes.checks.length ? wfRes.checks : nextChecks;
           nextSession = wfRes.session;
           if (wfRes.systemPrompt) basePrompt = wfRes.systemPrompt;
+          if (wfRes.sourceAudit !== undefined) nextSourceAudit = wfRes.sourceAudit ?? nextSourceAudit;
           if (wfRes.qualityReport !== undefined) nextQualityReport = wfRes.qualityReport ?? nextQualityReport;
         }
       } catch {
@@ -412,6 +422,7 @@ export default function Page() {
       checks: nextChecks,
       extraRules: nextRules,
       systemPrompt: reassembled.systemPrompt,
+      sourceAudit: nextSourceAudit,
       qualityReport: nextQualityReport,
     };
     const updated = pushVersionSnapshot(target, nextBuilt, `${notePrefix}: ${feedback}`, reassembled.session);
@@ -444,7 +455,7 @@ export default function Page() {
       const apiMsgs: Msg[] = nextChat.map(({ role, content }) => ({ role, content }));
       const { answer } = await post<{ answer: string }>("/api/llm", {
         step: "tutor",
-        payload: { systemPrompt: active.built.systemPrompt, messages: apiMsgs, materials: [], referenceSolution: "" },
+        payload: { systemPrompt: active.built.systemPrompt, messages: apiMsgs, materials: active.form.materials ?? [], referenceSolution: "" },
       });
       setChat([...nextChat, { role: "assistant", content: answer }]);
     } catch (e) {
@@ -473,7 +484,7 @@ export default function Page() {
         contextBefore.length > 0 ? contextBefore : [{ role: "user", content: studentMessage }];
       const { answer } = await post<{ answer: string }>("/api/llm", {
         step: "tutor",
-        payload: { systemPrompt: updated.built.systemPrompt, messages: messagesForRetry, materials: [], referenceSolution: "" },
+        payload: { systemPrompt: updated.built.systemPrompt, messages: messagesForRetry, materials: updated.form.materials ?? [], referenceSolution: "" },
       });
       setChat((prev) =>
         prev.map((m, idx) =>
@@ -502,14 +513,17 @@ export default function Page() {
       title: `${active.title} — 보강 튜터 (${focusConcepts})`,
       course: active.form.course || "",
       scope: active.form.scope || "",
-      problem: [
-        `[${active.title}] 수업 뒤 학급 보강 문제입니다.`,
-        `핵심 보강 개념: ${focusConcepts}`,
-        ...targets.map((t, i) => `${i + 1}) ${t.concept}: ${t.question}`),
-        `원래 과제: ${active.form.problem}`,
-      ].join("\n"),
+      materials: active.form.materials ?? [],
+      // 문항은 원래 과제 그대로 둔다. 단계 질문을 섞으면 풀이(P2)가 조건이 빠진 질문을 문제로 읽어 확인에서 멈춘다.
+      problem: active.form.problem,
       answer: active.form.answer,
-      confusing: wrongSummary || active.form.confusing,
+      confusing: [
+        `수업 뒤 학생들이 많이 막힌 개념은 ${focusConcepts}. 이 개념을 먼저 확인해 주세요`,
+        wrongSummary && `나온 오답: ${wrongSummary}`,
+        active.form.confusing.trim(),
+      ]
+        .filter(Boolean)
+        .join(" / "),
       revealAfter: active.form.revealAfter,
     };
     setForm(followupForm);
@@ -658,6 +672,7 @@ export default function Page() {
                 <div className="upload-meta">
                   <span>
                     불러온 파일: <b>{uploadedFile.name}</b> ({uploadedFile.pages}쪽 · {uploadedFile.chars.toLocaleString()}자)
+                    {uploadedFile.answerRemoved && " · 정답으로 보이는 부분은 문항에서 뺐습니다. 문항과 정답 칸을 확인해 주세요."}
                   </span>
                   <button type="button" className="link" onClick={() => setUploadedFile(null)}>
                     표시 닫기
@@ -677,6 +692,14 @@ export default function Page() {
                 수업에서 다룬 내용 <span className="hint">선택 · 선수 개념을 이 범위와 용어에 맞춥니다</span>
                 <textarea rows={2} value={form.scope} onChange={set("scope")} placeholder="예: 3주차 분할 정복, 4주차 퀵소트(로무토 분할)까지 배움. 시간 복잡도는 아직 안 배움" />
               </label>
+              <div className="mt">
+                <MaterialUploadBox
+                  materials={form.materials ?? []}
+                  onChange={(materials) => setForm({ ...form, materials })}
+                  sampleHint={`${form.title} ${form.problem}`}
+                  disabled={!!busy}
+                />
+              </div>
               <label className="mt">
                 과제 문항 <span className="hint">학생에게 공지한 문항 그대로</span>
                 <textarea rows={4} value={form.problem} onChange={set("problem")} />

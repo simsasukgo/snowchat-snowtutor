@@ -53,11 +53,11 @@ export async function POST(req: Request) {
       });
     }
 
-    const { message, session, classScope } = body;
+    const { message, session, classScope, materials } = body;
     if (!message || typeof message !== "string") return NextResponse.json({ error: "과제 내용이 비어 있습니다." }, { status: 400 });
     const r = runner.createRunner({});
     const s = session && session.history && session.state ? session : runner.createSession();
-    const res = await r.runTurn(s, message, { classScope });
+    const res = await r.runTurn(s, message, { classScope, materials });
     const ic = res.data?.intent_config;
     return NextResponse.json({
       outcome: res.outcome,
@@ -70,6 +70,7 @@ export async function POST(req: Request) {
       systemPrompt: res.data?.bundle?.system_prompt ?? "",
       suggested: ic?.problems?.length ? template.recommendedQuestions(ic.problems) : [],
       validation: res.data?.bundle?.validation ?? null,
+      sourceAudit: res.data?.sourceAudit ?? s.state.source_audit ?? null,
       qualityReport: res.data?.qualityReport ?? s.state.quality_report ?? null,
       session: s,
     });
