@@ -6,6 +6,7 @@ import ClassReport from "@/components/ClassReport";
 import ExportModal from "@/components/ExportModal";
 import StudentTutorTuning, { type TunedMsg } from "@/components/StudentTutorTuning";
 import TutorSidebar from "@/components/TutorSidebar";
+import { splitAnswerLines } from "@/lib/answer-lines";
 import { checkGuardrail } from "@/lib/guardrail";
 import { SAMPLES } from "@/lib/samples";
 import type { Material, Msg } from "@/lib/types";
@@ -108,7 +109,7 @@ export default function Page() {
   const [chat, setChat] = useState<TunedMsg[]>([]);
   const [reviseNote, setReviseNote] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
-  const [uploadedFile, setUploadedFile] = useState<{ name: string; pages: number; chars: number } | null>(null);
+  const [uploadedFile, setUploadedFile] = useState<{ name: string; pages: number; chars: number; answerRemoved: boolean } | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -258,15 +259,19 @@ export default function Page() {
       const first = mats[0];
       const totalPages = mats.reduce((sum, m) => sum + m.pages.length, 0);
       const totalChars = mats.reduce((sum, m) => sum + m.chars, 0);
+      // 파일의 정답 줄은 문항(학생 배부용에 인쇄됨)에서 빼고, 값이 하나면 정답 칸에 넣는다.
+      const split = splitAnswerLines(text);
       setForm((prev) => ({
         ...prev,
         title: prev.title.trim() || first.name,
-        problem: text.slice(0, 6000),
+        problem: split.problem.slice(0, 6000),
+        answer: prev.answer.trim() || (split.answers.length === 1 ? split.answers[0] : ""),
       }));
       setUploadedFile({
         name: mats.length > 1 ? `${first.name} 외 ${mats.length - 1}개` : first.name,
         pages: totalPages,
         chars: totalChars,
+        answerRemoved: split.removed,
       });
       if (skipped.length) {
         setError(`일부 파일은 건너뛰었습니다: ${skipped.join(", ")}`);
@@ -498,14 +503,16 @@ export default function Page() {
       title: `${active.title} — 보강 튜터 (${focusConcepts})`,
       course: active.form.course || "",
       scope: active.form.scope || "",
-      problem: [
-        `[${active.title}] 수업 뒤 학급 보강 문제입니다.`,
-        `핵심 보강 개념: ${focusConcepts}`,
-        ...targets.map((t, i) => `${i + 1}) ${t.concept}: ${t.question}`),
-        `원래 과제: ${active.form.problem}`,
-      ].join("\n"),
+      // 문항은 원래 과제 그대로 둔다. 단계 질문을 섞으면 풀이(P2)가 조건이 빠진 질문을 문제로 읽어 확인에서 멈춘다.
+      problem: active.form.problem,
       answer: active.form.answer,
-      confusing: wrongSummary || active.form.confusing,
+      confusing: [
+        `수업 뒤 학생들이 많이 막힌 개념은 ${focusConcepts}. 이 개념을 먼저 확인해 주세요`,
+        wrongSummary && `나온 오답: ${wrongSummary}`,
+        active.form.confusing.trim(),
+      ]
+        .filter(Boolean)
+        .join(" / "),
       revealAfter: active.form.revealAfter,
     };
     setForm(followupForm);
@@ -654,6 +661,7 @@ export default function Page() {
                 <div className="upload-meta">
                   <span>
                     불러온 파일: <b>{uploadedFile.name}</b> ({uploadedFile.pages}쪽 · {uploadedFile.chars.toLocaleString()}자)
+                    {uploadedFile.answerRemoved && " · 정답으로 보이는 부분은 문항에서 뺐습니다. 문항과 정답 칸을 확인해 주세요."}
                   </span>
                   <button type="button" className="link" onClick={() => setUploadedFile(null)}>
                     표시 닫기
