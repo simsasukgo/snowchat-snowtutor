@@ -128,6 +128,7 @@ export default function Page() {
   const [resultTab, setResultTab] = useState<ResultTab>("plan");
   const [form, setForm] = useState<Form>(EMPTY_FORM);
   const [pendingSession, setPendingSession] = useState<unknown>(null);
+  const [pendingDemo, setPendingDemo] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const [reply, setReply] = useState("");
   const [chat, setChat] = useState<TunedMsg[]>([]);
@@ -197,7 +198,7 @@ export default function Page() {
   };
 
   // 1. 워크플로우 실행 (새 튜터 생성 or 정답 확인 이어가기)
-  async function runWorkflow(message: string, prevSession: unknown, overrideForm?: Form) {
+  async function runWorkflow(message: string, prevSession: unknown, overrideForm?: Form, demo = false) {
     const activeForm = overrideForm ?? form;
     setBusy("만드는 중");
     setError("");
@@ -205,6 +206,7 @@ export default function Page() {
     setView("progress");
     try {
       const r = await post<WfRes>("/api/workflow", {
+        demo,
         message,
         session: prevSession,
         classScope: prevSession ? undefined : activeForm.scope,
@@ -226,7 +228,8 @@ export default function Page() {
           sourceAudit: r.sourceAudit ?? null,
           qualityReport: r.qualityReport ?? null,
         };
-        const created = createProject({ form: activeForm, built: nextBuilt, session: r.session, note: overrideForm ? "학급 막힘 보강 튜터" : "선수 개념 생성" });
+        const note = overrideForm && activeForm.title.includes("보강 튜터") ? "학급 막힘 보강 튜터" : r.mock ? "모의 체험" : "선수 개념 생성";
+        const created = createProject({ form: activeForm, built: nextBuilt, session: r.session, note });
         setProjects((prev) => upsertProject(prev, created));
         setActiveId(created.id);
         setChat([]);
@@ -234,6 +237,7 @@ export default function Page() {
         setView("result");
         window.scrollTo({ top: 0 });
       } else if (r.outcome === "confirm" || r.outcome === "asked") {
+        setPendingDemo(r.mock);
         setConfirmText(r.reply);
         setReply("");
         setView("confirm");
@@ -247,6 +251,17 @@ export default function Page() {
       setBusy("");
     }
   }
+
+  const startDemo = () => {
+    const sample = SAMPLES[0];
+    const demoForm = {
+      ...EMPTY_FORM, title: "퀵소트 첫 분할", course: "자료구조",
+      problem: sample.input.problem, answer: sample.answer ?? "", confusing: sample.input.commonMistakes,
+    };
+    setForm(demoForm);
+    setUploadedFile(null);
+    void runWorkflow(professorMessage(demoForm), null, demoForm, true);
+  };
 
   // 과제 안내 파일(PDF·TXT·MD) 업로드 → /api/parse로 텍스트 추출 후 과제명·문항 자동 채우기
   async function uploadAssignmentFile(files: FileList | null, retried = false) {
@@ -312,6 +327,8 @@ export default function Page() {
 
   // 2. 보관함 조작
   const handleCreateNew = () => {
+    setActiveId(null);
+    setChat([]);
     setForm(EMPTY_FORM);
     setPendingSession(null);
     setUploadedFile(null);
@@ -367,6 +384,8 @@ export default function Page() {
     const target = projects.find((p) => p.id === projectId);
     if (!target) return;
     const restored = restoreVersion(target, snapshotId);
+    setActiveId(restored.id);
+    setChat([]);
     setProjects((prev) => upsertProject(prev, restored));
     setForm(restored.form);
     const snap = target.history.find((h) => h.id === snapshotId);
@@ -392,6 +411,7 @@ export default function Page() {
       });
       const nextBuilt: Built = { ...active.built, plans: nextPlans, systemPrompt: res.systemPrompt };
       const updated = pushVersionSnapshot(active, nextBuilt, "선수 개념 단계 직접 편집", res.session);
+      setChat([]);
       setProjects((prev) => upsertProject(prev, updated));
       setReviseNote("수정한 선수 개념 단계가 시스템 프롬프트와 새 버전에 반영되었습니다.");
     } catch (e) {
@@ -413,7 +433,7 @@ export default function Page() {
     // 기존 workflow 세션이 있으면 P6 수정 노드를 호출해 단계표·지침을 함께 갱신한다.
     if (target.session) {
       try {
-        const wfRes = await post<WfRes>("/api/workflow", { message: feedback, session: target.session });
+        const wfRes = await post<WfRes>("/api/workflow", { message: feedback, session: target.session, demo: target.built.mock });
         if (wfRes.outcome === "revised" || wfRes.outcome === "bundle") {
           nextPlans = wfRes.plans.length ? wfRes.plans : nextPlans;
           nextChecks = wfRes.checks.length ? wfRes.checks : nextChecks;
@@ -459,6 +479,7 @@ export default function Page() {
     setError("");
     try {
       await applyFeedbackToProject(active, reqText.trim(), "수정 요청");
+      setChat([]);
       setReviseNote(`수정 요청을 반영해 새 버전으로 저장했습니다: "${reqText.trim()}"`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "수정 반영에 실패했습니다.");
@@ -470,6 +491,10 @@ export default function Page() {
   // 5. 학생 체험 대화 전송
   const handleSendMessage = async (text: string) => {
     if (!text.trim() || !active) return;
+    if (checkGuardrail(text).length) {
+      setError("개인정보를 지운 후 다시 입력해 주세요.");
+      return;
+    }
     setBusy("튜터가 답하는 중");
     setError("");
     const nextChat: TunedMsg[] = [...chat, { role: "user", content: text.trim() }];
@@ -478,10 +503,12 @@ export default function Page() {
       const apiMsgs: Msg[] = nextChat.map(({ role, content }) => ({ role, content }));
       const { answer } = await post<{ answer: string }>("/api/llm", {
         step: "tutor",
-        payload: { systemPrompt: active.built.systemPrompt, messages: apiMsgs, materials: active.form.materials ?? [], referenceSolution: "" },
+        payload: { systemPrompt: active.built.systemPrompt, messages: apiMsgs, materials: active.form.materials ?? [], referenceSolution: "",
+          mockPlan: active.built.mock ? active.built.plans[0] : undefined },
       });
       setChat([...nextChat, { role: "assistant", content: answer }]);
     } catch (e) {
+      setChat(chat);
       setError(e instanceof Error ? e.message : "오류가 발생했습니다.");
     } finally {
       setBusy("");
@@ -507,7 +534,8 @@ export default function Page() {
         contextBefore.length > 0 ? contextBefore : [{ role: "user", content: studentMessage }];
       const { answer } = await post<{ answer: string }>("/api/llm", {
         step: "tutor",
-        payload: { systemPrompt: updated.built.systemPrompt, messages: messagesForRetry, materials: updated.form.materials ?? [], referenceSolution: "" },
+        payload: { systemPrompt: updated.built.systemPrompt, messages: messagesForRetry, materials: updated.form.materials ?? [], referenceSolution: "",
+          mockPlan: updated.built.mock ? updated.built.plans[0] : undefined },
       });
       setChat((prev) =>
         prev.map((m, idx) =>
@@ -528,10 +556,8 @@ export default function Page() {
   const handleCreateFollowupTutor = async (targets: StepStat[]) => {
     if (!active || !targets.length || busy) return;
     const focusConcepts = targets.map((t) => t.concept).join(", ");
-    const wrongSummary = targets
-      .flatMap((t) => t.wrongAnswers.map((w) => `${t.concept}: "${w.answer}"`))
-      .slice(0, 4)
-      .join(" / ");
+    // 개별 학생이 입력한 원문은 새 프로젝트나 모델로 넘기지 않는다.
+    const summary = targets.map((t) => `${t.concept} 응답 ${t.attempted}명 중 ${t.helped + t.failed}명 지원 필요`).join(", ");
     const followupForm: Form = {
       title: `${active.title} — 보강 튜터 (${focusConcepts})`,
       course: active.form.course || "",
@@ -542,7 +568,7 @@ export default function Page() {
       answer: active.form.answer,
       confusing: [
         `수업 뒤 학생들이 많이 막힌 개념은 ${focusConcepts}. 이 개념을 먼저 확인해 주세요`,
-        wrongSummary && `나온 오답: ${wrongSummary}`,
+        summary,
         active.form.confusing.trim(),
       ]
         .filter(Boolean)
@@ -550,7 +576,7 @@ export default function Page() {
       revealAfter: active.form.revealAfter,
     };
     setForm(followupForm);
-    await runWorkflow(professorMessage(followupForm), null, followupForm);
+    await runWorkflow(professorMessage(followupForm), null, followupForm, active.built.mock);
   };
 
   const quickProfessorPdf = () => {
@@ -566,6 +592,10 @@ export default function Page() {
   };
 
   const plan = active?.built.plans[0];
+  const lastReply = chat.at(-1);
+  const previewRecord = lastReply?.role === "assistant"
+    ? lastReply.content.match(/^\|[^\n]*단계[^\n]*판정[^\n]*\|(?:\r?\n\|[^\n]+\|)+/m)?.[0]
+    : undefined;
   const check = active?.built.checks.find((c) => c.no === plan?.no);
   const notice = active?.built.notice?.trim() || V6_NOTICE;
   const hasBuiltTutor = Boolean(active && plan);
@@ -718,6 +748,9 @@ export default function Page() {
                   <h2>어떤 과제로 튜터를 만들까요?</h2>
                 </div>
                 <div className="row gap">
+                  <button className="chip strong" type="button" disabled={!!busy} onClick={startDemo}>
+                    퀵소트 모의 수업 시작
+                  </button>
                   <span className="hint">예시 불러오기</span>
                   {SAMPLES.map((s) => (
                     <button
@@ -910,7 +943,7 @@ export default function Page() {
                 <textarea rows={2} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="예: 맞아요 / 정답은 5/6이에요" />
               </label>
               <div className="row gap mt">
-                <button type="button" className="primary ico-btn" disabled={!reply.trim() || !!busy} onClick={() => runWorkflow(reply, pendingSession)}>
+                <button type="button" className="primary ico-btn" disabled={!reply.trim() || !!busy} onClick={() => runWorkflow(reply, pendingSession, undefined, pendingDemo)}>
                   <Send size={14} strokeWidth={1.85} />
                   <span>보내기</span>
                 </button>
@@ -1045,7 +1078,8 @@ export default function Page() {
 
               <div hidden={resultTab !== "report"}>
                 <ClassReport
-                  key={active.id}
+                  key={active.id + JSON.stringify(plan.steps)}
+                  previewRecord={previewRecord}
                   title={active.title}
                   courseName={active.courseName}
                   steps={plan.steps}

@@ -55,7 +55,7 @@ export async function POST(req: Request) {
 
     const { message, session, classScope, materials } = body;
     if (!message || typeof message !== "string") return NextResponse.json({ error: "과제 내용이 비어 있습니다." }, { status: 400 });
-    const r = runner.createRunner({});
+    const r = runner.createRunner(body.demo === true ? { mock: true } : {});
     const s = session && session.history && session.state ? session : runner.createSession();
     const res = await r.runTurn(s, message, { classScope, materials });
     const ic = res.data?.intent_config;

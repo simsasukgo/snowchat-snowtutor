@@ -23,6 +23,7 @@ const PLACEHOLDER = `학생들이 낸 풀이 기록 표를 이어서 붙여 넣�
 | 2 | 5 → 6 | 통과 | 1 |`;
 
 export type ClassReportProps = {
+  previewRecord?: string;
   title: string;
   courseName?: string;
   steps: PlanStep[];
@@ -33,9 +34,9 @@ export type ClassReportProps = {
 const SAMPLE_COUNT = 20;
 const ICON = { strokeWidth: 1.85, "aria-hidden": true } as const;
 
-export default function ClassReport({ title, courseName, steps, busy, onCreateFollowupTutor }: ClassReportProps) {
+export default function ClassReport({ title, courseName, steps, busy, onCreateFollowupTutor, previewRecord }: ClassReportProps) {
   const [text, setText] = useState("");
-  const [demoMode, setDemoMode] = useState(false);
+  const [demoMode, setDemoMode] = useState<false | "class" | "preview">(false);
   const [printNote, setPrintNote] = useState("");
   const [copied, setCopied] = useState(false);
   const report = useMemo(() => buildReport(parseRecords(text), steps), [text, steps]);
@@ -53,7 +54,7 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
 
   const loadSample = () => {
     setText(generateSampleClassRecords(steps, SAMPLE_COUNT));
-    setDemoMode(true);
+    setDemoMode("class");
     setPrintNote("");
   };
 
@@ -97,7 +98,7 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
         <p className="banner cr-line" role="status">
           <Info size={14} {...ICON} />
           <span>
-          시연용 가상 학급 {SAMPLE_COUNT}명 풀이 기록입니다(실제 학생 데이터 아님). 직접 붙여 넣거나 파일을 올리면 실제 집계로 전환됩니다.
+          {demoMode === "class" ? `시연용 가상 학급 ${SAMPLE_COUNT}명` : "학생 미리보기 1건"}의 풀이 기록입니다. 실제 학생 데이터가 아닙니다.
           </span>
         </p>
       )}
@@ -117,7 +118,12 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
           파일 여러 개 넣기 (.txt .md)
           <input type="file" accept=".txt,.md,text/plain,text/markdown" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
         </label>
-        <button type="button" className="chip strong" disabled={!steps.length} onClick={loadSample}>
+        {previewRecord && (!text || demoMode) && (
+          <button type="button" className="chip" onClick={() => { setText(previewRecord); setDemoMode("preview"); setPrintNote(""); }}>
+            <ClipboardList size={14} {...ICON} /> 체험 기록 1건 불러오기
+          </button>
+        )}
+        <button type="button" className="chip strong" disabled={!steps.length || (!!text && !demoMode)} onClick={loadSample}>
           <Users size={14} {...ICON} />
           가상 학급 {SAMPLE_COUNT}명 예시 체험
         </button>
@@ -137,6 +143,7 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
         )}
       </div>
 
+      {!!text && !demoMode && <p className="hint mt-sm">예시로 바꾸려면 입력한 기록을 먼저 지워 주세요.</p>}
       {text.trim() && !report.students && <p className="hint mt cr-line"><AlertCircle size={14} {...ICON} /><span>풀이 기록 표를 찾지 못했어요. 단계·답·판정 칸이 있는 표를 붙여 넣어 주세요.</span></p>}
 
       {report.students > 0 && (
