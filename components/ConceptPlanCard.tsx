@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { AlertCircle, BookOpen, ChevronRight, CornerDownRight, CornerUpRight, FileDown, Flag, Pencil, Plus, Trash2, Wand2 } from "lucide-react";
-import type { Built, Check, Plan, PlanStep } from "@/lib/v6-types";
+import type { Built, Check, Plan, PlanStep, TeacherCriterion } from "@/lib/v6-types";
+import { resolveCriteria, suggestCriterion } from "@/lib/criteria";
+import { checkGuardrail } from "@/lib/guardrail";
 import QualityGateBadge from "./QualityGateBadge";
 
 export type ConceptPlanCardProps = {
@@ -15,6 +17,7 @@ export type ConceptPlanCardProps = {
   busy: string;
   reviseNote: string;
   onSaveSteps: (nextSteps: PlanStep[]) => Promise<void>;
+  onSaveCriteria: (criteria: TeacherCriterion[]) => void;
   onReviseByRequest: (request: string) => Promise<void>;
   // 하단 단계 이동 버튼은 app/page.tsx의 통합 단계 전환 바로 옮겼습니다. 호출부 호환을 위해 선택 prop으로만 남깁니다.
   onGoTry?: () => void;
@@ -68,10 +71,15 @@ export default function ConceptPlanCard({
   busy,
   reviseNote,
   onSaveSteps,
+  onSaveCriteria,
   onReviseByRequest,
   onOpenExport,
 }: ConceptPlanCardProps) {
   const [editing, setEditing] = useState(false);
+  const [criterionDraft, setCriterionDraft] = useState<TeacherCriterion[] | null>(null);
+  const criteria = resolveCriteria(plan.steps, built.criteria);
+  const criterionError = criterionDraft?.some((row) => !row.text.trim()) ? "비어 있는 기준을 입력해 주세요."
+    : criterionDraft?.some((row) => checkGuardrail(row.text).length) ? "기준에서 개인정보를 지워 주세요." : "";
   const [draft, setDraft] = useState<PlanStep[]>(() => cloneSteps(plan.steps));
   const [reviseInput, setReviseInput] = useState("");
   const [saveError, setSaveError] = useState("");
@@ -148,7 +156,7 @@ export default function ConceptPlanCard({
           <h2>이 과제를 풀려면 먼저 알아야 할 개념</h2>
         </div>
         <div className="row gap">
-          {!editing ? (
+          {criterionDraft ? null : !editing ? (
             <>
               <button type="button" className="ghost icon-btn" disabled={!!busy} onClick={() => { setDraft(cloneSteps(plan.steps)); setEditing(true); }}>
                 <Pencil size={14} strokeWidth={1.85} aria-hidden="true" />
@@ -181,6 +189,53 @@ export default function ConceptPlanCard({
       {built.qualityReport && <QualityGateBadge report={built.qualityReport} />}
       {reviseNote && <p className="ok mt-sm">{reviseNote}</p>}
       {editing && saveError && <p className="error" role="alert">{saveError}</p>}
+
+      {!editing && (
+        <section className="criteria-box" aria-label="교수자 채점 기준">
+          <div className="row between gap">
+            <h3>제출물에서 확인할 채점 기준</h3>
+            {!criterionDraft && (
+              <button type="button" className="ghost icon-btn" disabled={!!busy} onClick={() => setCriterionDraft(criteria)}>
+                <Pencil size={14} aria-hidden="true" /> 기준 편집
+              </button>
+            )}
+          </div>
+          <p className="hint">개념별 목표에서 만든 제안입니다. 교수자 설계서에만 담기며 힌트 사용 횟수로 점수를 매기지 않습니다.</p>
+          <ol>
+            {(criterionDraft ?? criteria).map((row, index) => {
+              const step = plan.steps[index];
+              const label = step.kind === "task" ? "최종 과제" : step.concept || "개념";
+              return (
+                <li key={step.id}>
+                  <strong>{index + 1}. {label}</strong>
+                  {criterionDraft ? (
+                    <textarea rows={2} maxLength={400} aria-label={`${index + 1}단계 채점 기준`} value={row.text}
+                      onChange={(e) => setCriterionDraft(criterionDraft.map((c, i) => i === index ? { ...c, text: e.target.value } : c))} />
+                  ) : (
+                    <span>{row.text} {row.text !== suggestCriterion(step) && <small>직접 수정</small>}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+          {criterionDraft && (
+            <>
+              {criterionError && <p className="error" role="alert">{criterionError}</p>}
+              <div className="row between gap mt-sm">
+                <button className="ghost" type="button" onClick={() => setCriterionDraft(resolveCriteria(plan.steps))}>추천 기준으로 초기화</button>
+                <div className="row gap">
+                  <button className="ghost" type="button" onClick={() => setCriterionDraft(null)}>취소</button>
+                  <button type="button" className="primary" disabled={!!busy || !!criterionError} onClick={() => {
+                    onSaveCriteria(criterionDraft.map((c) => ({ ...c, text: c.text.trim() })));
+                    setCriterionDraft(null);
+                  }}>기준 저장 · 새 버전</button>
+                </div>
+              </div>
+              <p className="hint">저장한 뒤 화면을 이동해 주세요. 질문이나 기대 답을 바꾸면 해당 단계의 기준을 새로 제안합니다.</p>
+            </>
+          )}
+        </section>
+      )}
 
       {!editing ? (
         <div className="flow-wrap">
@@ -396,7 +451,7 @@ export default function ConceptPlanCard({
         </p>
       )}
 
-      {!editing && (
+      {!editing && !criterionDraft && (
         <details>
           <summary>
             AI에게 수정 요청하기{" "}
@@ -439,6 +494,16 @@ export default function ConceptPlanCard({
 
 // 플로우 스타일(보기 모드)과 아이콘 버튼 정렬. 기존 .ladder(편집 모드)와 겹치지 않게 flow-/foundation- 접두사만 쓴다.
 const FLOW_CSS = `
+.criteria-box { margin: 18px 0; border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.criteria-box h3 { margin: 0; font-size: 16px; }
+.criteria-box .hint { margin: 6px 0 0; }
+.criteria-box ol { list-style: none; padding: 0; margin: 14px 0 0; }
+.criteria-box li { display: grid; grid-template-columns: minmax(110px, 20%) minmax(0, 1fr); gap: 12px; padding: 10px 2px; font-size: 14px; align-items: baseline; border-top: 1px solid #e9edf5; }
+.criteria-box li strong { color: var(--brand); }
+.criteria-box li span { white-space: pre-wrap; }
+.criteria-box small { font-weight: 600; color: var(--pass); }
+.criteria-box textarea { margin: 0; }
+@media(max-width: 620px) { .criteria-box li { grid-template-columns: minmax(0,1fr); gap: 4px; } }
 .flow-wrap { margin-top: 14px; }
 .flow-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--line, #dfe4ee); border-radius: 10px; background: var(--bg, #f5f7fb); font-size: .82rem; }
 .icon-btn { display: inline-flex; align-items: center; gap: 5px; }

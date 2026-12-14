@@ -8,6 +8,10 @@ import { SAMPLES } from "../../lib/samples";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import StudentTutorTuning from "../../components/StudentTutorTuning";
+import { resolveCriteria } from "../../lib/criteria";
+import { createProject, pushVersionSnapshot, restoreVersion, loadLibrary, saveLibrary } from "../../lib/v6-library";
+import { DEFAULT_V6_EXPORT_SECTIONS, EMPTY_FORM } from "../../lib/v6-types";
+import { buildDesignBundleMarkdown, buildProfessorDesignHtml, buildStudentGuideHtml, buildStudioCopyText } from "../../lib/v6-export";
 
 const { createRunner, createSession } = require("../runner.js");
 const cases: { id: string; messages: string[] }[] = JSON.parse(readFileSync("samples/K-3_학생케이스.json", "utf8")).cases;
@@ -66,4 +70,53 @@ test("학생 미리보기는 이후 질문과 교수자 편집 도구를 기본�
   assert.ok(html.includes(plan.steps[0].question));
   assert.ok(!html.includes(plan.steps[2].question));
   assert.doesNotMatch(html, /비공개 지침|이 답변 다듬기|SNOWCHAT API로 실행/);
+});
+
+test("기준은 동일한 단계만 따라가고, 변경된 질문과 중복 단계에는 잘못 할당되지 않는다", async () => {
+  const steps: Plan["steps"] = (await bundle).data.plans[0].steps;
+  const saved = resolveCriteria(steps);
+  assert.equal(saved.length, 4);
+  saved[1].text = "피벗의 위치를 지목한다.";
+  const inserted = [steps[0], { ...steps[0], question: "추가 질문" }, ...steps.slice(1)].map((s, i) => ({ ...s, id: i + 1 }));
+  const aligned = resolveCriteria(inserted, saved);
+  assert.equal(aligned[2].text, saved[1].text);
+  assert.notEqual(aligned[1].text, saved[1].text);
+  assert.notEqual(resolveCriteria([{ ...steps[1], question: "다른 질문" }], saved)[0].text, saved[1].text);
+  assert.notEqual(resolveCriteria([steps[1], steps[1]], saved)[1].text, saved[1].text);
+  assert.equal(resolveCriteria(steps.slice(1), saved)[0].text, saved[1].text);
+});
+
+test("채점 기준 저장·복원과 교수자/학생 문서 분리", async () => {
+  const plan: Plan = (await bundle).data.plans[0];
+  const project = createProject({
+    form: { ...EMPTY_FORM, title: "퀵소트", problem: s7.input.problem + "\n정답: " + s7.answer },
+    built: { mock: true, plans: [plan], checks: [], suggested: ["1번 문제 시작"], course: "자료구조", systemPrompt: "교수자 지침 원문" },
+  });
+  const criteria = resolveCriteria(plan.steps);
+  criteria[1].text = "교수자 검토 <비공개> & 근거";
+  const updated = pushVersionSnapshot(project, { ...project.built, criteria }, "채점 기준 수정");
+  const db = new Map<string, string>();
+  const original = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { localStorage: {
+    setItem: (key: string, value: string) => db.set(key, value), getItem: (key: string) => db.get(key),
+  } } });
+  try {
+    assert.equal(saveLibrary([updated]), true);
+    const [saved] = loadLibrary();
+    assert.equal(saved.built.criteria?.[1].text, criteria[1].text);
+    const restored = restoreVersion(saved, saved.history[0].id);
+    assert.deepEqual(restored.built.criteria, project.built.criteria);
+    assert.equal(restored.history.length, 3);
+    const payload = { ...saved, version: "v2" };
+    assert.match(buildProfessorDesignHtml(payload, DEFAULT_V6_EXPORT_SECTIONS), /교수자 검토 &lt;비공개&gt; &amp; 근거/);
+    assert.match(buildDesignBundleMarkdown(payload), /교수자 검토/);
+    assert.doesNotMatch(buildStudioCopyText(saved.built), /교수자 검토/);
+    const student = buildStudentGuideHtml(payload);
+    assert.doesNotMatch(student, /교수자 검토|교수자 지침 원문|피벗 4|3, 1, 4, 5, 8/);
+    assert.ok(plan.steps.every((s) => !student.includes(s.question)));
+    assert.match(student, /한 줄/);
+  } finally {
+    if (original) Object.defineProperty(globalThis, "window", original);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
 });

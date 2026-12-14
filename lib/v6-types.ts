@@ -24,7 +24,7 @@ export const EMPTY_FORM: Form = {
 };
 
 export const V6_NOTICE =
-  '이 튜터는 과제의 답을 바로 알려 주지 않습니다. 과제를 풀기 전에 필요한 개념부터 하나씩 물어보고, 모르면 더 쉬운 질문으로 내려갑니다. 막히면 "지금 단계 힌트 줘"라고 물어보세요. 다 풀면 "내 풀이 기록 보여 줘"로 기록을 받아 과제와 함께 내면 됩니다. 이름·학번 같은 개인정보는 입력하지 마세요.';
+  '튜터의 질문에 한 단계씩 답해 보세요. 막히면 “지금 단계 힌트 줘”를 입력하세요. 과제 결과와 함께 “내 풀이 기록 보여 줘”로 받은 표를 제출하세요. 표 아래에는 생각을 고친 이유나 판단의 근거를 한 줄 적어 주세요. 힌트 사용 횟수는 성적에 반영하지 않습니다. 이름·학번 같은 개인정보는 입력하지 마세요.';
 
 export type Foundation = {
   concept?: string;
@@ -99,7 +99,11 @@ export type QualityReport = {
   summary: string;
 };
 
+// 교수자 웹 프로젝트에서만 보관한다. PlanStep과 Studio 지침에는 포함하지 않는다.
+export type TeacherCriterion = { stepKey: string; text: string };
+
 export type Built = {
+  criteria?: TeacherCriterion[];
   plans: Plan[];
   checks: Check[];
   systemPrompt: string;

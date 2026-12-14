@@ -48,6 +48,7 @@ import {
   type Built,
   type Form,
   type PlanStep,
+  type TeacherCriterion,
   type V6TutorProject,
 } from "@/lib/v6-types";
 
@@ -137,6 +138,7 @@ export default function Page() {
   const [elapsed, setElapsed] = useState(0);
   // 보관함을 불러온 뒤에만 저장합니다. ref를 쓰면 같은 렌더에서 저장 effect가 빈 목록으로 덮어씁니다.
   const [hydrated, setHydrated] = useState(false);
+  const [storageError, setStorageError] = useState(false);
 
   useEffect(() => {
     const lib = loadLibrary();
@@ -153,7 +155,7 @@ export default function Page() {
 
   useEffect(() => {
     if (!hydrated) return;
-    saveLibrary(projects);
+    setStorageError(!saveLibrary(projects));
   }, [projects, hydrated]);
 
   useEffect(() => {
@@ -386,6 +388,13 @@ export default function Page() {
     setForm(restored.form);
     const snap = target.history.find((h) => h.id === snapshotId);
     setReviseNote(snap ? `${snap.version} 버전으로 되돌렸습니다.` : "선택한 버전으로 되돌렸습니다.");
+  };
+
+  const handleSaveCriteria = (criteria: TeacherCriterion[]) => {
+    if (!active || busy) return;
+    const updated = pushVersionSnapshot(active, { ...active.built, criteria }, "교수자 채점 기준 수정");
+    setProjects((prev) => upsertProject(prev, updated));
+    setReviseNote("채점 기준을 새 버전에 반영했습니다. 학생용 지침과 대화는 그대로 유지됩니다.");
   };
 
   // 3. 선수 개념 단계 직접 편집 → /api/workflow(action: reassemble)로 공식 템플릿 재조립 + 버전업
@@ -706,6 +715,7 @@ export default function Page() {
             })}
           </nav>
 
+          {storageError && <p className="error" role="alert">브라우저 보관함에 저장하지 못했습니다. 새로고침하기 전에 교수자 설계서를 내려받으세요.</p>}
           {error && <p className="error" role="alert">{error}</p>}
 
           {view === "input" && (
@@ -945,6 +955,7 @@ export default function Page() {
                     busy={busy}
                     reviseNote={reviseNote}
                     onSaveSteps={handleSaveSteps}
+                    onSaveCriteria={handleSaveCriteria}
                     onReviseByRequest={handleReviseByRequest}
                     onGoTry={() => goTab("try")}
                     onGoPublish={() => goTab("publish")}
