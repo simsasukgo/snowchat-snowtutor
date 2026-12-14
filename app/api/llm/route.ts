@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { CHECKERS, checkCounterexample } from "@/lib/checkers";
 import { checkGuardrail } from "@/lib/guardrail";
 import { chat, chatbotChat, chatJson, isMock, MODEL_DEEP, MODEL_FAST } from "@/lib/llm";
-import { checkSources } from "@/lib/materials";
+import { checkSources, citeByStep } from "@/lib/materials";
 import { mockDesign, mockExtract, mockJudge, mockRevise, mockTestset, mockTutor } from "@/lib/mock";
 import {
   DESIGN_SYSTEM,
@@ -231,7 +231,7 @@ export async function POST(req: Request) {
             temperature: 0.3,
             messages: [{ role: "system", content: tutorSystem(systemPrompt, materials ?? [], query, referenceSolution) }, ...messages],
           });
-      return NextResponse.json({ answer });
+      return NextResponse.json({ answer: materials?.length ? citeByStep(answer, systemPrompt) : answer });
     }
 
     // 연결 검증: 스튜디오에 실제로 만든 과목 튜터를 SNOWCHAT 챗봇 API로 호출한다.

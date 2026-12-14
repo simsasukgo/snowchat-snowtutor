@@ -1,5 +1,5 @@
 import { CHECKERS, variantList } from "./checkers";
-import { materialsBlock } from "./materials";
+import { isStepPlanPrompt, materialsBlock } from "./materials";
 import { CUSTOM_TYPES, settingText } from "./scenarios";
 import { styleLabel, type CourseConfig, type Design, type LabInput, type LadderStep, type Msg, type Scenario, type Style } from "./types";
 
@@ -206,7 +206,7 @@ export const testsetUser = (cfg: CourseConfig, referenceSolution: string) =>
 // 사전 검증용 가상 튜터(A4). 시스템 프롬프트·지식 파일(강의자료, 참고 해설)·대화만 받는다. 기대 판정은 받지 않는다.
 export function tutorSystem(systemPrompt: string, materials: { name: string; pages: string[]; chars: number }[], query: string, referenceSolution?: string) {
   const parts = [systemPrompt];
-  const block = materialsBlock(materials, query);
+  const block = materialsBlock(materials, query, isStepPlanPrompt(systemPrompt));
   if (block) parts.push(block);
   if (referenceSolution?.trim()) parts.push(`[지식 파일: 참고 해설 — 학생 풀이 판단용, 학생에게 보여 주지 않음]\n${referenceSolution}`);
   return parts.join("\n\n");

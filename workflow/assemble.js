@@ -30,6 +30,30 @@ function stepHead(s) {
   return `[${s.id}단계] ${label ? `${label} | ` : ''}목표: ${s.goal || '-'}`;
 }
 
+/** 단계의 강의자료 안내 줄. 안내할 것이 없으면 null */
+function sourceLine(s) {
+  if (s.source) return `강의자료 근거: ${s.source} (기초 질문에서도 막히면 "강의자료 ${s.source}를 먼저 보고 다시 답해 볼까요?"라고 쪽수를 안내한다)`;
+  if (s.out_of_scope && s.kind !== 'task') return '참고: 범위 외 선수 개념(업로드된 강의자료에 없음 · 더 쉬운 말로 보충 안내)';
+  return null;
+}
+
+/** P5(모델)가 쓴 지침은 단계별 강의자료 안내 줄을 빠뜨리거나 바꿔 쓸 수 있어, 단계표대로 다시 넣는다. */
+function restoreSourceLines(systemPrompt, plans) {
+  const out = [];
+  let plan = null;
+  for (const line of String(systemPrompt).split('\n')) {
+    if (/^(강의자료 근거:|참고: 범위 외 선수 개념)/.test(line)) continue;
+    out.push(line);
+    const problem = line.match(/^■ (\d+)번 문제/);
+    if (problem) plan = plans.find((p) => p.no === Number(problem[1])) || null;
+    const head = line.match(/^\[(\d+)단계\]/);
+    const step = head && plan?.steps.find((s) => String(s.id) === head[1]);
+    const add = step && sourceLine(step);
+    if (add) out.push(add);
+  }
+  return out.join('\n');
+}
+
 /** 시스템 프롬프트 안의 [문제와 단계표] — 사람이 읽기 쉽고 JSON보다 짧은 형식 */
 function renderProblemBlock(problem, plan) {
   const out = [];
@@ -44,8 +68,8 @@ function renderProblemBlock(problem, plan) {
     for (const m of s.common_mistakes || []) out.push(`흔한 오답: "${m.wrong}" → ${m.diagnosis} → 진단 힌트: ${m.hint}`);
     const f = s.foundation;
     if (f?.question) out.push(`기초 질문(막힐 때${f.concept ? ` · 개념: ${f.concept}` : ''}): ${f.question} | 기초 기대 답: ${f.expected ?? '-'}${f.accept?.length ? ` | 기초 허용 답: ${f.accept.join('; ')}` : ''}`);
-    if (s.source) out.push(`강의자료 근거: ${s.source} (기초 질문에서도 막히면 "강의자료 ${s.source}를 먼저 보고 다시 답해 볼까요?"라고 쪽수를 안내한다)`);
-    else if (s.out_of_scope && s.kind !== 'task') out.push(`참고: 범위 외 선수 개념(업로드된 강의자료에 없음 · 더 쉬운 말로 보충 안내)`);
+    const note = sourceLine(s);
+    if (note) out.push(note);
     out.push(`힌트: ① ${s.hints?.[0] ?? ''} ② ${s.hints?.[1] ?? ''} ③ ${s.hints?.[2] ?? ''}`);
   }
   return out.join('\n');
@@ -217,6 +241,7 @@ module.exports = {
   assembleBundle,
   buildSystemPrompt,
   renderProblemBlock,
+  restoreSourceLines,
   extractSystemPrompt,
   validateStepPlan,
   validateBundle,
