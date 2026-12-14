@@ -51,6 +51,7 @@ export default function TutorSidebar({
   onDeleteProject,
   onRestoreSnapshot,
 }: TutorSidebarProps) {
+  const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState("");
   const groups = useMemo(() => groupByCourse(projects, query), [projects, query]);
   const active = activeId && !isCreatingNew ? projects.find((p) => p.id === activeId) ?? null : null;
@@ -64,7 +65,7 @@ export default function TutorSidebar({
   };
 
   return (
-    <aside className="sidebar" aria-label="내 튜터 보관함">
+    <aside className={`sidebar${expanded ? " expanded" : ""}`} aria-label="내 튜터 보관함">
       <style>{SIDEBAR_CSS}</style>
 
       <div className="sb-head">
@@ -76,11 +77,14 @@ export default function TutorSidebar({
             <strong>SNOW 튜터랩</strong>
             <small>선수 개념 과목 튜터</small>
           </div>
+          <button className="sb-toggle" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? "보관함 닫기" : `보관함 · ${projects.length}`}
+          </button>
         </div>
         <button
           type="button"
           className={`sb-new-btn${isCreatingNew ? " active" : ""}`}
-          onClick={onCreateNew}
+          onClick={() => { setExpanded(false); onCreateNew(); }}
           disabled={disabled}
         >
           <Plus size={15} strokeWidth={1.85} aria-hidden="true" />
@@ -104,7 +108,7 @@ export default function TutorSidebar({
           내 튜터 {projects.length ? <span>{projects.length}</span> : null}
         </div>
         {projects.length === 0 ? (
-          <p className="sb-empty">아직 만든 튜터가 없습니다. 오른쪽에서 과제를 입력해 첫 튜터를 만들어 보세요.</p>
+          <p className="sb-empty">과제를 입력하면 첫 튜터가 여기에 저장됩니다.</p>
         ) : groups.length === 0 ? (
           <p className="sb-empty">‘{query}’와 일치하는 튜터가 없습니다.</p>
         ) : (
@@ -118,7 +122,7 @@ export default function TutorSidebar({
                     <button
                       type="button"
                       className="sb-item-main"
-                      onClick={() => onSelectProject(p.id)}
+                      onClick={() => { setExpanded(false); onSelectProject(p.id); }}
                       disabled={disabled}
                       aria-current={isActive ? "true" : undefined}
                     >
@@ -244,5 +248,10 @@ const SIDEBAR_CSS = `
 .sb-restore:hover:not(:disabled) { border-color: #12389a; color: #12389a; }
 .sidebar button:disabled { opacity: .5; cursor: not-allowed; }
 .sb-busy { margin: 2px 4px 0; font-size: .75rem; color: #12389a; }
+.sb-toggle { display: none; margin-left: auto; padding: 6px 12px; border-radius: 8px; background: #e8eefc; color: #12389a; border: 0; font: inherit; }
+@media (max-width: 860px) {
+  .sb-toggle { display: block; }
+  .sidebar:not(.expanded) :is(.sb-search,.sb-list,.sb-history) { display: none; }
+}
 @media (max-width: 860px) { .sidebar { width: 100%; height: auto; position: static; border-right: 0; border-bottom: 1px solid #e3e6ee; } .sb-list { max-height: 36vh; } }
 `;

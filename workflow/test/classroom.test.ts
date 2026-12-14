@@ -5,6 +5,9 @@ import { mockPlanTutor } from "../../lib/mock-tutor";
 import { buildReport, generateSampleClassRecords, parseRecords } from "../../lib/report";
 import type { Plan } from "../../lib/v6-types";
 import { SAMPLES } from "../../lib/samples";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import StudentTutorTuning from "../../components/StudentTutorTuning";
 
 const { createRunner, createSession } = require("../runner.js");
 const cases: { id: string; messages: string[] }[] = JSON.parse(readFileSync("samples/K-3_학생케이스.json", "utf8")).cases;
@@ -48,4 +51,19 @@ test("오답 → 진단 → 기초 질문 → 복귀 → 제출 표 → 학급 �
   assert.ok(parseRecords(ask(plan, ["내 풀이 기록 보여 줘"]))[0].every((r) => !r.hints && r.answer === "-"));
   const group = buildReport(parseRecords(generateSampleClassRecords(plan.steps, 20)), plan.steps);
   assert.deepEqual(group.reteach.map((s) => [s.concept, s.attempted, s.helped + s.failed]), [["피벗", 20, 12], ["분할", 17, 9]]);
+});
+
+test("학생 미리보기는 이후 질문과 교수자 편집 도구를 기본으로 렌더링하지 않는다", async () => {
+  const plan: Plan = (await bundle).data.plans[0];
+  const html = renderToStaticMarkup(createElement(StudentTutorTuning, {
+    problem: s7.input.problem, title: "퀵소트", version: "v1", busy: "", steps: plan.steps,
+    built: { mock: true, plans: [plan], checks: [], suggested: [], course: "자료구조", systemPrompt: "비공개 지침" },
+    chat: [{ role: "assistant", content: ask(plan, ["시작"]) }],
+    onClearChat() {}, async onSendMessage() {}, async onTuneReply() {},
+  }));
+  assert.match(html, /모의 체험/);
+  assert.match(html, /교수자 도구 열기/);
+  assert.ok(html.includes(plan.steps[0].question));
+  assert.ok(!html.includes(plan.steps[2].question));
+  assert.doesNotMatch(html, /비공개 지침|이 답변 다듬기|SNOWCHAT API로 실행/);
 });

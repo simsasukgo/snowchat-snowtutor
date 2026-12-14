@@ -5,20 +5,16 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  BarChart3,
   Check,
   CheckCircle2,
   ChevronRight,
   Copy as CopyIcon,
   FileCheck2,
   FileDown,
-  FileText,
   Layers,
   Loader2,
-  MessageSquare,
   Printer,
   Send,
-  Share2,
   SlidersHorizontal,
   Upload,
   X,
@@ -616,48 +612,14 @@ export default function Page() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const railSteps: { key: StepKey; label: string; meta: string; Icon: typeof FileText; disabled: boolean; done: boolean }[] = [
-    {
-      key: "input",
-      label: "과제 입력",
-      meta: form.materials?.length ? `자료 ${form.materials.length}건` : hasBuiltTutor ? "수정 가능" : "1단계",
-      Icon: FileText,
-      disabled: !!busy,
-      done: hasBuiltTutor && currentStep !== "input",
-    },
-    {
-      key: "plan",
-      label: "개념 설계",
-      meta: plan ? `${plan.steps.length}단계` : "대기",
-      Icon: Layers,
-      disabled: !hasBuiltTutor || !!busy,
-      done: false,
-    },
-    {
-      key: "try",
-      label: "학생 체험",
-      meta: chat.length ? `${Math.ceil(chat.length / 2)}턴` : "미리보기",
-      Icon: MessageSquare,
-      disabled: !hasBuiltTutor || !!busy,
-      done: false,
-    },
-    {
-      key: "publish",
-      label: "배포 · PDF",
-      meta: "복사·저장",
-      Icon: Share2,
-      disabled: !hasBuiltTutor || !!busy,
-      done: false,
-    },
-    {
-      key: "report",
-      label: "학급 분석",
-      meta: "이해도·보강",
-      Icon: BarChart3,
-      disabled: !hasBuiltTutor || !!busy,
-      done: false,
-    },
+  const railSteps: { key: StepKey; label: string; short: string; meta: string }[] = [
+    { key: "input", label: "과제 입력", short: "입력", meta: hasBuiltTutor ? "수정 가능" : "문항과 범위" },
+    { key: "plan", label: "개념·기준 검토", short: "검토", meta: plan ? `학생 질문 ${plan.steps.length}개` : "질문과 기준" },
+    { key: "try", label: "학생 미리보기", short: "체험", meta: chat.length ? `대화 ${Math.ceil(chat.length / 2)}회` : "직접 풀어보기" },
+    { key: "publish", label: "배포 준비", short: "배포", meta: "Studio · PDF" },
+    { key: "report", label: "수업 후 피드백", short: "피드백", meta: "학급 분석·보강" },
   ];
+  const currentIndex = railSteps.findIndex((s) => s.key === currentStep);
 
   return (
     <div className="app-shell">
@@ -687,7 +649,7 @@ export default function Page() {
               ) : (
                 <>
                   <h1>{active ? `${active.title} · 입력 수정` : "새 과제 튜터 만들기"}</h1>
-                  <span className="hint">과제만 넣으면 검산·선수 개념·체험·PDF까지 한 흐름으로 이어집니다.</span>
+                  <span className="hint">학생이 직접 푼 기록으로 다음 수업에서 다룰 개념을 찾으세요.</span>
                 </>
               )}
             </div>
@@ -707,10 +669,14 @@ export default function Page() {
             </div>
           </header>
 
+          <div className="stage-position">
+            <span>교수자 · 제작 {currentIndex + 1}/{railSteps.length}</span>
+            <strong>{railSteps[currentIndex].label}</strong>
+            {currentStep === "plan" && <span>학생 질문 {plan?.steps.length}개</span>}
+          </div>
           <nav className="step-rail" aria-label="튜터 제작 5단계">
             {railSteps.map((s, idx) => {
               const isOn = currentStep === s.key;
-              const StepIcon = s.done ? Check : s.Icon;
               return (
                 <Fragment key={s.key}>
                   {idx > 0 && (
@@ -720,16 +686,18 @@ export default function Page() {
                   )}
                   <button
                     type="button"
-                    className={`step-btn${isOn ? " on" : ""}${s.done ? " done" : ""}`}
-                    disabled={s.disabled}
+                    className={`step-btn${isOn ? " on" : ""}`}
+                    disabled={!!busy || (s.key !== "input" && !hasBuiltTutor)}
+                    aria-label={`${idx + 1}. ${s.label}`}
                     aria-current={isOn ? "step" : undefined}
                     onClick={() => goStep(s.key)}
                   >
                     <span className="step-ico">
-                      <StepIcon size={15} strokeWidth={1.9} />
+                      {idx + 1}
                     </span>
                     <span className="step-txt">
-                      <strong>{s.label}</strong>
+                      <strong className="long-label">{s.label}</strong>
+                      <strong className="short-label">{s.short}</strong>
                       <small>{s.meta}</small>
                     </span>
                   </button>
@@ -742,15 +710,22 @@ export default function Page() {
 
           {view === "input" && (
             <section className="card">
+              <div className="demo-intro">
+                <div>
+                  <p className="who">가상 수업 · 퀵소트 첫 분할</p>
+                  <h2>학생들이 AI로 과제를 끝냈을 때, 다음 수업에서 무엇을 다시 설명해야 할까요?</h2>
+                  <p className="hint">학생 한 명의 풀이부터 가상 학급 20명의 피드백까지 체험하세요. API 크레딧을 쓰지 않습니다.</p>
+                </div>
+                <button className="primary ico-btn" type="button" disabled={!!busy} onClick={startDemo}>
+                  퀵소트 모의 수업 시작 <ArrowRight size={16} />
+                </button>
+              </div>
               <div className="row between" style={{ gap: 10 }}>
                 <div>
-                  <p className="who">1단계 · 과제 입력</p>
+                  <p className="who">내 과제</p>
                   <h2>어떤 과제로 튜터를 만들까요?</h2>
                 </div>
                 <div className="row gap">
-                  <button className="chip strong" type="button" disabled={!!busy} onClick={startDemo}>
-                    퀵소트 모의 수업 시작
-                  </button>
                   <span className="hint">예시 불러오기</span>
                   {SAMPLES.map((s) => (
                     <button
@@ -960,6 +935,7 @@ export default function Page() {
               {resultTab === "plan" && (
                 <>
                   <ConceptPlanCard
+                    key={active.id + activeVersion}
                     title={active.title}
                     version={activeVersion}
                     built={active.built}
@@ -981,7 +957,7 @@ export default function Page() {
                       <span>이전: 과제 입력 고치기</span>
                     </button>
                     <button type="button" className="primary ico-btn" onClick={() => goTab("try")}>
-                      <span>다음: 학생 체험 · 답변 튜닝</span>
+                      <span>학생 화면 미리보기</span>
                       <ArrowRight size={15} strokeWidth={1.85} />
                     </button>
                   </div>
@@ -991,6 +967,8 @@ export default function Page() {
               {resultTab === "try" && (
                 <>
                   <StudentTutorTuning
+                    key={active.id}
+                    problem={splitAnswerLines(active.form.problem).problem}
                     title={active.title}
                     version={activeVersion}
                     built={active.built}
@@ -1004,10 +982,10 @@ export default function Page() {
                   <div className="step-footer">
                     <button type="button" className="ghost ico-btn" onClick={() => goTab("plan")}>
                       <ArrowLeft size={15} strokeWidth={1.85} />
-                      <span>이전: 개념 설계</span>
+                      <span>개념·기준 검토</span>
                     </button>
                     <button type="button" className="primary ico-btn" onClick={() => goTab("publish")}>
-                      <span>다음: SNOWCHAT 배포 · PDF 저장</span>
+                      <span>SNOWCHAT 배포 준비</span>
                       <ArrowRight size={15} strokeWidth={1.85} />
                     </button>
                   </div>
@@ -1017,9 +995,9 @@ export default function Page() {
               {resultTab === "publish" && (
                 <>
                   <section className="card" id="publish">
-                    <p className="who">4단계 · 배포 및 문서 저장</p>
+                    <p className="who">교수자 · 배포 준비</p>
                     <h2>SNOWCHAT에 올리고 PDF로 저장하기</h2>
-                    <p className="hint">스튜디오 › 새 챗봇 › 직접 만들기에서 아래 두 칸을 붙여넣으면 학생이 SNOWCHAT 안에서 이 튜터를 씁니다.</p>
+                    <p className="hint">스튜디오 › 새 챗봇 › 직접 만들기에 아래 두 항목을 붙여 넣으세요. 저장하고 테스트한 뒤 학생에게 링크를 공유해야 배포됩니다.</p>
                     {[
                       [1, "프롬프트 (동작 탭)", active.built.systemPrompt],
                       [2, "추천 질문 (프로필 탭, 한 줄에 하나)", active.built.suggested.join("\n")],
@@ -1066,10 +1044,10 @@ export default function Page() {
                   <div className="step-footer">
                     <button type="button" className="ghost ico-btn" onClick={() => goTab("try")}>
                       <ArrowLeft size={15} strokeWidth={1.85} />
-                      <span>이전: 학생 체험 · 튜닝</span>
+                      <span>학생 화면 미리보기</span>
                     </button>
                     <button type="button" className="primary ico-btn" onClick={() => goTab("report")}>
-                      <span>다음: 수업 뒤 학급 분석 · 보강</span>
+                      <span>수업 후 피드백</span>
                       <ArrowRight size={15} strokeWidth={1.85} />
                     </button>
                   </div>
@@ -1093,7 +1071,7 @@ export default function Page() {
                   </button>
                   <button type="button" className="ghost ico-btn" onClick={() => goTab("plan")}>
                     <Layers size={15} strokeWidth={1.85} />
-                    <span>개념 설계로 돌아가기</span>
+                    <span>개념·기준 검토로 돌아가기</span>
                   </button>
                 </div>
               </div>

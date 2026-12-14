@@ -86,7 +86,7 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
   return (
     <section className="card mt" id="report">
       <style>{REPORT_CSS}</style>
-      <p className="who">수업 뒤에 할 일</p>
+      <p className="who">교수자 · 학급 분석</p>
       <h2>학생들이 어디서 막혔는지 보기</h2>
       <p className="hint cr-line">
         <ClipboardList size={14} {...ICON} />
