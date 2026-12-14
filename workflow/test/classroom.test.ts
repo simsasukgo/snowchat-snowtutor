@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
+import { POST as runWebWorkflow } from "../../app/api/workflow/route";
 import { mockPlanTutor } from "../../lib/mock-tutor";
-import { buildReport, generateSampleClassRecords, parseRecords } from "../../lib/report";
+import { buildReport, generateSampleClassRecords, parseRecords, reportMarkdown } from "../../lib/report";
 import type { Plan } from "../../lib/v6-types";
 import { SAMPLES } from "../../lib/samples";
 import { createElement } from "react";
@@ -11,13 +12,30 @@ import StudentTutorTuning from "../../components/StudentTutorTuning";
 import { resolveCriteria } from "../../lib/criteria";
 import { createProject, pushVersionSnapshot, restoreVersion, loadLibrary, saveLibrary } from "../../lib/v6-library";
 import { DEFAULT_V6_EXPORT_SECTIONS, EMPTY_FORM } from "../../lib/v6-types";
-import { buildDesignBundleMarkdown, buildProfessorDesignHtml, buildStudentGuideHtml, buildStudioCopyText } from "../../lib/v6-export";
+import { buildDesignBundleMarkdown, buildProfessorDesignHtml, buildStudentGuideHtml, buildStudioCopyText, buildReteachWorksheetHtml } from "../../lib/v6-export";
 
 const { createRunner, createSession } = require("../runner.js");
 const cases: { id: string; messages: string[] }[] = JSON.parse(readFileSync("samples/K-3_학생케이스.json", "utf8")).cases;
 const s7 = SAMPLES[0];
 const bundle = createRunner({ mock: true }).runTurn(createSession(), `퀵소트 첫 분할. 문제: ${s7.input.problem} 정답 ${s7.answer}`);
 const ask = (plan: Plan, texts: string[]) => mockPlanTutor(plan, texts.map((content) => ({ role: "user", content })));
+
+test("모의 수업은 예시 원문을 허용하고 같은 키워드의 다른 과제에 예시 답을 붙이지 않는다", async () => {
+  const run = (problemText: string) => runWebWorkflow(new Request("http://localhost/api/workflow", {
+    method: "POST", headers: { "x-access-code": process.env.TUTORLAB_ACCESS_CODE ?? "" },
+    body: JSON.stringify({ demo: true, problemText, message: `문제: ${problemText}` }),
+  }));
+  for (const { input } of SAMPLES) {
+    const res = await run(input.problem);
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).mock, true);
+  }
+  for (const problem of [s7.input.problem.replace("5, 3", "7, 2"), "7 × 8을 구하시오."]) {
+    const res = await run(problem);
+    assert.equal(res.status, 422);
+    assert.match((await res.json()).error, /예시 원문/);
+  }
+});
 
 test("S-7 모의 수업 · K3-31~35", async () => {
   const { outcome, data, mock } = await bundle;
@@ -119,4 +137,21 @@ test("채점 기준 저장·복원과 교수자/학생 문서 분리", async () 
     if (original) Object.defineProperty(globalThis, "window", original);
     else Reflect.deleteProperty(globalThis, "window");
   }
+});
+
+test("가상 학급 복습지와 보고서는 변형 문제를 쓰고 학생 배부 부분에서 오답 원문과 해설을 제외한다", async () => {
+  const { steps }: Plan = (await bundle).data.plans[0];
+  const report = buildReport(parseRecords(generateSampleClassRecords(steps, 20)), steps);
+  report.reteach[0].wrongAnswers = [{ answer: "학생 오답 원문", count: 1 }];
+  const source = "시연용 가상 학급 20명";
+  const html = buildReteachWorksheetHtml({ title: "퀵소트", steps, report, source });
+  const [student, teacher] = html.split('<section class="page-break">');
+  for (const text of [student, reportMarkdown("퀵소트", report, steps, source)]) {
+    assert.match(text, /첫 원소를 피벗/);
+    assert.match(text, /피벗 6/);
+    assert.match(text, /시연용 가상 학급 20명/);
+    assert.doesNotMatch(text, /피벗 4|학생 오답 원문|기대 답/);
+  }
+  assert.match(teacher, /5\. 이번 규칙/);
+  assert.match(teacher, /2와 3/);
 });

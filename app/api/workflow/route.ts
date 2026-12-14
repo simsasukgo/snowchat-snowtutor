@@ -59,6 +59,16 @@ export async function POST(req: Request) {
     const s = session && session.history && session.state ? session : runner.createSession();
     const res = await r.runTurn(s, message, { classScope, materials });
     const ic = res.data?.intent_config;
+    // 모의 러너는 키워드로 예시를 찾는다. 원문과 다른 배열·조건을 예시 정답으로 채점하지 않는다.
+    if (res.mock && !session && typeof body.problemText === "string") {
+      const normalize = (text: string) => text.normalize("NFC").replace(/\s+/g, "").replace(/[.?!]+$/, "");
+      const sample = ic?.problems?.[0]?.text;
+      if (!sample || normalize(body.problemText) !== normalize(sample)) {
+        return NextResponse.json({
+          error: "모의 체험에서는 준비된 예시 원문만 사용할 수 있습니다. ‘퀵소트 모의 수업 시작’ 또는 ‘예시 불러오기’를 선택해 주세요. 다른 과제는 SNOWCHAT API 연결이 필요합니다.",
+        }, { status: 422 });
+      }
+    }
     return NextResponse.json({
       outcome: res.outcome,
       reply: res.reply,

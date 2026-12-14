@@ -206,6 +206,7 @@ export default function Page() {
       const r = await post<WfRes>("/api/workflow", {
         demo,
         message,
+        problemText: prevSession ? undefined : activeForm.problem,
         session: prevSession,
         classScope: prevSession ? undefined : activeForm.scope,
         materials: prevSession ? undefined : (activeForm.materials ?? []),
@@ -217,9 +218,8 @@ export default function Page() {
           checks: r.checks,
           systemPrompt: r.systemPrompt,
           suggested: r.suggested,
-          course: typeof r.course === "string"
-            ? (r.course || activeForm.course.trim() || activeForm.title)
-            : (r.course?.name || activeForm.course.trim() || activeForm.title),
+          course: (r.mock && activeForm.course.trim()) ||
+            (typeof r.course === "string" ? r.course : r.course?.name) || activeForm.course.trim() || activeForm.title,
           mock: r.mock,
           extraRules: [],
           notice: V6_NOTICE,

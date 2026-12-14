@@ -152,14 +152,41 @@ export function buildReport(records: StudentRecord[], steps: PlanStep[]): ClassR
 
 export const percent = (rate: number) => `${Math.round(rate * 100)}%`;
 
-export function reportMarkdown(title: string, report: ClassReport): string {
+// S-7 복습은 입력이나 규칙을 바꿔, 분할 문항이 앞 문항의 피벗을 알려 주지 않게 한다.
+export function reviewPrompt(step: StepStat, plan?: PlanStep) {
+  if (step.concept === "피벗" && step.question.includes("피벗을 마지막 원소로 잡으면") && plan?.expected === "4" &&
+      plan.foundation?.question?.includes("[5, 3, 8, 1, 4]")) {
+    return {
+      question: "배열 [5, 3, 8, 1, 4]에서 이번에는 첫 원소를 피벗으로 정했습니다. 무엇을 골랐고 그 이유는 무엇인가요?",
+      expected: "5. 이번 규칙은 첫 원소를 선택합니다.",
+      foundation: "이번에는 배열의 어느 위치를 확인해야 하나요?",
+      foundationAnswer: "첫 번째 위치",
+      changed: true,
+    };
+  }
+  if (step.concept === "분할" && step.question.includes("피벗 4의 왼쪽") && plan?.expected === "3, 1") {
+    return {
+      question: "배열 [9, 2, 7, 3, 6]을 피벗 6으로 분할할 때 왼쪽에 놓이는 값과 그 이유를 적어 보세요.",
+      expected: "2와 3. 두 값 모두 피벗 6보다 작습니다.",
+      foundation: "9와 6 중 어느 값이 더 작나요?",
+      foundationAnswer: "6",
+      changed: true,
+    };
+  }
+  return {
+    question: step.question, expected: plan?.expected,
+    foundation: plan?.foundation?.question, foundationAnswer: plan?.foundation?.expected, changed: false,
+  };
+}
+
+export function reportMarkdown(title: string, report: ClassReport, steps: PlanStep[] = [], source = ""): string {
   const reteach = report.reteach.length
-    ? report.reteach.map((s) => `- ${s.concept}: 답한 ${s.attempted}명 중 ${s.helped + s.failed}명이 막힘 (${percent(s.struggleRate)})\n  - 수업 끝 5분 확인 질문: ${s.question}`).join("\n")
+    ? report.reteach.map((s) => `- ${s.concept} · 답한 ${s.attempted}명 중 ${s.helped + s.failed}명이 막힘 (${percent(s.struggleRate)})\n  - 다음 수업 5분 질문 · ${reviewPrompt(s, steps[s.step - 1]).question}`).join("\n")
     : "- 기준(답한 학생의 40% 이상)을 넘은 개념이 없습니다.";
   const rows = report.steps
     .map((s) => `| ${s.step} | ${s.concept} | ${s.attempted} | ${s.clean} | ${s.helped} | ${s.failed} | ${s.skipped} | ${s.notReached} | ${s.attempted ? percent(s.struggleRate) : "-"} |`)
     .join("\n");
-  return `# ${title} · 수업 뒤 이해도 보고서
+  return `# ${title} · 수업 뒤 이해도 보고서${source ? "\n\n> " + source : ""}
 
 풀이 기록 ${report.students}건 (끝까지 가지 못한 기록 ${report.unfinished}건)
 

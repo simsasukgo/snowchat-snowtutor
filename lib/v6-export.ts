@@ -1,7 +1,7 @@
 // v6 선수 개념 튜터용 교수자 설계서 · 학생 학습 가이드 PDF 저장 및 파일 내려받기 유틸.
 import { splitAnswerLines } from "./answer-lines";
 import { resolveCriteria } from "./criteria";
-import { SMALL_SAMPLE, type ClassReport, type StepStat } from "./report";
+import { SMALL_SAMPLE, reviewPrompt, type ClassReport, type StepStat } from "./report";
 import { V6_NOTICE, type Built, type Form, type PlanStep, type V6ExportSections } from "./v6-types";
 
 export type V6ExportPayload = {
@@ -373,6 +373,7 @@ ${built.notice?.trim() || V6_NOTICE}
 // ---------- 막힌 개념 5분 복습지 (1쪽 학생 배부용 · 2쪽 교수자용 해설) ----------
 
 export type ReteachWorksheetPayload = {
+  source?: string;
   title: string;
   courseName?: string;
   report: ClassReport;
@@ -423,6 +424,7 @@ export function buildReteachWorksheetHtml(data: ReteachWorksheetPayload): string
   const planOf = (s: StepStat): PlanStep | undefined => steps[s.step - 1];
   const metaRows: [string, string][] = [
     ["과제", data.title],
+    ...(data.source ? ([["기록 출처", data.source]] as [string, string][]) : []),
     ...(data.courseName ? ([["과목", data.courseName]] as [string, string][]) : []),
     ["작성 일시", nowKo()],
   ];
@@ -431,16 +433,15 @@ export function buildReteachWorksheetHtml(data: ReteachWorksheetPayload): string
   const studentCards = targets.length
     ? targets
         .map((s, i) => {
-          const found = planOf(s)?.foundation?.question?.trim();
-          const wrongs = s.wrongAnswers.map((w) => w.answer).filter(Boolean);
+          const review = reviewPrompt(s, planOf(s));
+          const found = review.foundation?.trim();
           return `<section class="rt-card">
   <div class="rt-head">
     <h3>${i + 1}. ${esc(s.concept)}</h3>
     <span class="rt-rate">학급 막힘 비율 ${esc(ratePct(s))} (${esc(stuckCount(s))}/${esc(s.attempted)}명)</span>
   </div>
-  <p class="rt-q"><b>Q.</b>${esc(s.question)}</p>
-  ${found ? `<div class="rt-found"><b>어렵다면 이 기초 질문부터 먼저 답해 보세요:</b> ${esc(found)}</div>` : ""}
-  ${wrongs.length ? `<p class="rt-caution">주의: 수업에서 자주 나온 오답 표현 — ${wrongs.map((w) => `“${esc(w)}”`).join(", ")}. 왜 맞지 않는지도 생각해 보세요.</p>` : ""}
+  <p class="rt-q"><b>Q.</b> ${esc(review.question)}</p>
+  ${found ? `<div class="rt-found"><b>기초 질문</b> ${esc(found)}</div>` : ""}
   <div class="rt-answer"><span>내 답과 이유</span></div>
 </section>`;
         })
@@ -471,16 +472,15 @@ ${studentCards}
 
   const guides = targets
     .map((s, i) => {
-      const plan = planOf(s);
-      const f = plan?.foundation;
+      const review = reviewPrompt(s, planOf(s));
       const wrongs = s.wrongAnswers.length
         ? s.wrongAnswers.map((w) => `“${esc(w.answer)}” ${esc(w.count)}명`).join(", ")
         : "기록된 오답 없음";
       const tips = [
-        f?.question?.trim()
-          ? `기초 질문(“${esc(f.question)}”)을 먼저 던져 1분 안에 손을 들게 하고, 답을 확인한 뒤 본 질문으로 올라갑니다.`
+        review.foundation?.trim()
+          ? `기초 질문(“${esc(review.foundation)}”)을 먼저 던져 1분 안에 손을 들게 하고, 답을 확인한 뒤 본 질문으로 올라갑니다.`
           : `본 질문을 바로 던지기 전에 이 개념의 정의를 학생 말로 한 문장씩 말하게 합니다.`,
-        s.wrongAnswers.length
+        !review.changed && s.wrongAnswers.length
           ? `가장 많이 나온 오답(“${esc(s.wrongAnswers[0].answer)}”)을 칠판에 적고, 어디서 어긋났는지 학생이 찾게 합니다.`
           : `학생 두세 명의 답을 들어 보고 서로 다른 답을 비교하게 합니다.`,
         `마지막 1분은 복습지 ${i + 1}번 답안 칸을 고쳐 쓰게 하고 기대 답과 맞춰 봅니다.`,
@@ -488,10 +488,10 @@ ${studentCards}
       return `<section class="rt-guide">
   <h3>${i + 1}. ${esc(s.concept)} <span class="note">막힘 ${esc(ratePct(s))} · 답한 ${esc(s.attempted)}명 중 ${esc(stuckCount(s))}명 (도움받고 통과 ${esc(s.helped)} · 미통과 ${esc(s.failed)})</span></h3>
   <dl>
-    <dt>핵심 질문</dt><dd>${esc(s.question)}</dd>
-    <dt>기대 답</dt><dd>${esc(plan?.expected || "-")}</dd>
-    ${f?.question?.trim() ? `<dt>기초 질문</dt><dd>${esc(f.question)}</dd><dt>기초 기대 답</dt><dd>${esc(f.expected || "-")}</dd>` : ""}
-    <dt>자주 나온 오답</dt><dd>${wrongs}</dd>
+    <dt>${review.changed ? "변형 질문" : "핵심 질문"}</dt><dd>${esc(review.question)}</dd>
+    <dt>기대 답</dt><dd>${esc(review.expected || "-")}</dd>
+    ${review.foundation?.trim() ? `<dt>기초 질문</dt><dd>${esc(review.foundation)}</dd><dt>기초 기대 답</dt><dd>${esc(review.foundationAnswer || "-")}</dd>` : ""}
+    <dt>원래 과제 오답</dt><dd>${wrongs}</dd>
   </dl>
   <b class="note">5분 수업 진행 팁</b>
   <ol class="rt-tips">${tips.map((t) => `<li>${t}</li>`).join("")}</ol>
