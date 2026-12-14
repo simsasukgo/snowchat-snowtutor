@@ -2,6 +2,7 @@
 
 // P4 자동 품질 검증 결과를 1줄 배지로 보여 주고, 누르면 검사 항목별 상세를 펼칩니다.
 import { useState } from "react";
+import { AlertTriangle, Check, ChevronDown, ChevronUp, Minus, ShieldCheck, XCircle } from "lucide-react";
 import type { QualityReport } from "@/lib/v6-types";
 
 export type QualityGateBadgeProps = { report?: QualityReport | null };
@@ -16,12 +17,16 @@ export default function QualityGateBadge({ report }: QualityGateBadgeProps) {
   return (
     <div className={`qg ${ok ? "ok" : "warn"}`}>
       <div className="qg-bar">
-        <b className="qg-title">{ok ? "✓ 자동 품질 검증 통과" : `⚠ 자동 품질 검증 확인 필요 (${report.violations.length}건)`}</b>
+        <b className="qg-title">
+          {ok ? <ShieldCheck size={15} strokeWidth={1.85} aria-hidden="true" /> : <AlertTriangle size={15} strokeWidth={1.85} aria-hidden="true" />}
+          {ok ? "자동 품질 검증 통과" : `자동 품질 검증 확인 필요 (${report.violations.length}건)`}
+        </b>
         {ok && report.summary && <span className="qg-summary">{report.summary}</span>}
         {ok && report.repaired && retries > 0 && <span className="qg-chip">자동 복구 {retries}회</span>}
         {!ok && retries > 0 && <span className="qg-chip">재시도 {retries}회</span>}
         <button type="button" className="qg-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          {open ? "접기 ▴" : "상세 보기 ▾"}
+          {open ? "접기" : "상세 보기"}
+          {open ? <ChevronUp size={14} strokeWidth={1.85} aria-hidden="true" /> : <ChevronDown size={14} strokeWidth={1.85} aria-hidden="true" />}
         </button>
       </div>
 
@@ -33,7 +38,8 @@ export default function QualityGateBadge({ report }: QualityGateBadgeProps) {
               return (
                 <li key={c.key} className={state}>
                   <span className="qg-check-label">
-                    {state === "skip" ? `- ${c.label} (자료 미첨부)` : state === "pass" ? `✓ ${c.label}` : `✕ ${c.label}`}
+                    {state === "skip" ? <Minus size={13} strokeWidth={1.85} aria-hidden="true" /> : state === "pass" ? <Check size={13} strokeWidth={1.85} aria-hidden="true" /> : <XCircle size={13} strokeWidth={1.85} aria-hidden="true" />}
+                    {state === "skip" ? `${c.label} (자료 미첨부)` : c.label}
                   </span>
                   {state === "fail" && c.issues.length > 0 && (
                     <span className="qg-issues" title={c.issues.join("\n")}>
@@ -74,6 +80,9 @@ export default function QualityGateBadge({ report }: QualityGateBadgeProps) {
         }
         .qg-title {
           flex: none;
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
           font-weight: 700;
         }
         .ok .qg-title {
@@ -105,6 +114,9 @@ export default function QualityGateBadge({ report }: QualityGateBadgeProps) {
         }
         .qg-toggle {
           flex: none;
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
           margin-left: auto;
           border: 0;
           background: transparent;
@@ -154,6 +166,9 @@ export default function QualityGateBadge({ report }: QualityGateBadgeProps) {
           color: var(--muted);
         }
         .qg-check-label {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
           font-weight: 700;
         }
         .qg-issues {

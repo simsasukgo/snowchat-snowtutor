@@ -208,7 +208,7 @@ ${
     ${plan.steps
       .map((s, i) => {
         const isTask = s.kind === "task";
-        const label = isTask ? "★ 과제" : s.concept || s.goal || `${i + 1}단계`;
+        const label = isTask ? "과제" : s.concept || s.goal || `${i + 1}단계`;
         const extra = [
           s.expected ? `기대 답: ${s.expected}` : "",
           s.foundation?.question ? `기초 질문: ${s.foundation.question}` : "",
@@ -216,7 +216,7 @@ ${
           .filter(Boolean)
           .join("\n");
         return `<tr class="${isTask ? "task-row" : ""}">
-          <td class="num">${isTask ? "★" : i + 1}</td>
+          <td class="num">${i + 1}</td>
           <td>${esc(label)}</td>
           <td>${esc(s.question)}</td>
           <td style="white-space:pre-wrap">${esc(extra || "-")}</td>
@@ -326,7 +326,7 @@ ${check ? `\n- 검산 정답: **${check.final_answer}** (${check.status})` : ""}
 | 단계 | 구분·개념 | 학생에게 할 질문 | 기대 답 | 기초 질문 |
 |---|---|---|---|---|
 ${(plan?.steps ?? [])
-  .map((s, i) => `| ${s.kind === "task" ? "★" : i + 1} | ${mdCell(s.kind === "task" ? "과제" : s.concept || s.goal || "")} | ${mdCell(s.question)} | ${mdCell(s.expected)} | ${mdCell(s.foundation?.question || "-")} |`)
+  .map((s, i) => `| ${i + 1} | ${mdCell(s.kind === "task" ? "과제" : s.concept || s.goal || "")} | ${mdCell(s.question)} | ${mdCell(s.expected)} | ${mdCell(s.foundation?.question || "-")} |`)
   .join("\n")}
 
 ## 3. 시스템 프롬프트
@@ -445,7 +445,7 @@ ${studentCards}
   const tableRows = report.steps
     .map(
       (s) => `<tr class="${targetSteps.has(s.step) ? "rt-hot" : s.isTask ? "task-row" : ""}">
-  <td class="num">${s.isTask ? "★" : esc(s.step)}</td><td>${esc(s.concept)}</td>
+  <td class="num">${s.isTask ? "과제" : esc(s.step)}</td><td>${esc(s.concept)}</td>
   <td class="num">${esc(s.attempted)}</td><td class="num">${esc(s.clean)}</td><td class="num">${esc(s.helped)}</td>
   <td class="num">${esc(s.failed)}</td><td class="num">${esc(s.notReached)}</td>
   <td class="num"><b>${s.attempted ? esc(ratePct(s)) : "-"}</b></td>

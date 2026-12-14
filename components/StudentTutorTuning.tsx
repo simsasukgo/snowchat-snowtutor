@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Check, Copy, CornerDownRight, CornerUpRight, Flag, RotateCcw, Send, SlidersHorizontal } from "lucide-react";
 import type { Msg } from "@/lib/types";
 import type { Built, PlanStep } from "@/lib/v6-types";
 
@@ -33,6 +34,28 @@ const bold = (text: string) => text.split(/\*\*(.+?)\*\*/g).map((part, j) => (j 
 const isRow = (line: string) => /^\s*\|.*\|\s*$/.test(line);
 const rowCells = (line: string) => line.trim().slice(1, -1).split("|").map((c) => c.trim());
 
+// 표 원문을 복사하고 잠깐 "복사됨"으로 바꿔 보여 줍니다.
+function CopyTableButton({ raw }: { raw: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(t);
+  }, [copied]);
+  return (
+    <button
+      type="button"
+      className="tune-link icon-btn"
+      onClick={() => {
+        navigator.clipboard?.writeText(raw).then(() => setCopied(true), () => undefined);
+      }}
+    >
+      {copied ? <Check size={13} strokeWidth={1.85} aria-hidden="true" /> : <Copy size={13} strokeWidth={1.85} aria-hidden="true" />}
+      {copied ? "복사됨" : "표 복사 (과제로 낼 때)"}
+    </button>
+  );
+}
+
 // 튜터의 풀이 기록은 마크다운 표로 옵니다. 표 부분만 표로 그리고, 복사는 원문 그대로 합니다(교수 보고서에 붙여 넣기용).
 function renderReply(text: string) {
   const lines = text.split("\n");
@@ -60,7 +83,7 @@ function renderReply(text: string) {
           <thead><tr>{head.map((c, j) => <th key={j}>{c}</th>)}</tr></thead>
           <tbody>{rows.map((r, k) => <tr key={k}>{r.map((c, j) => <td key={j}>{bold(c)}</td>)}</tr>)}</tbody>
         </table>
-        <button type="button" className="tune-link" onClick={() => navigator.clipboard?.writeText(raw)}>표 복사 (과제로 낼 때)</button>
+        <CopyTableButton raw={raw} />
       </div>,
     );
   }
@@ -228,10 +251,11 @@ export default function StudentTutorTuning({
 
       <div className={`tune-status ${currentId === null ? "idle" : inFoundation ? "down" : "on"}`} role="status" aria-live="polite">
         <span className="tune-status-badge">
+          {currentId !== null && inFoundation && <CornerDownRight size={13} strokeWidth={1.85} aria-hidden="true" />}
           {currentId === null
             ? "대화 시작 전"
             : inFoundation
-              ? `↘ ${steps[stepIndex(currentId)]?.kind === "task" ? "과제 단계" : `${currentNo}단계`} 기초 질문 분기 중`
+              ? `${steps[stepIndex(currentId)]?.kind === "task" ? "과제 단계" : `${currentNo}단계`} 기초 질문 분기 중`
               : `${steps[stepIndex(currentId)]?.kind === "task" ? "과제 단계" : `${currentNo}단계`} 진행 중`}
         </span>
         <span className="tune-status-text">
@@ -277,8 +301,8 @@ export default function StudentTutorTuning({
                   {turns[i] && (turns[i].stepId !== null || turns[i].foundation || turns[i].returned) && (
                     <div className="turn-flags">
                       {turns[i].stepId !== null && <span className="turn-step">{stepName(turns[i].stepId)}</span>}
-                      {turns[i].foundation && <span className="turn-down">↘ 기초 질문으로 내려감</span>}
-                      {turns[i].returned && <span className="turn-up">↗ 본 개념으로 복귀</span>}
+                      {turns[i].foundation && <span className="turn-down"><CornerDownRight size={13} strokeWidth={1.85} aria-hidden="true" />기초 질문으로 내려감</span>}
+                      {turns[i].returned && <span className="turn-up"><CornerUpRight size={13} strokeWidth={1.85} aria-hidden="true" />본 개념으로 복귀</span>}
                     </div>
                   )}
                   <div className="bubble assistant">{renderReply(m.content)}</div>
@@ -291,7 +315,7 @@ export default function StudentTutorTuning({
                     )}
                     <button
                       type="button"
-                      className="tune-link strong"
+                      className="tune-link strong icon-btn"
                       disabled={locked}
                       onClick={() => {
                         if (tuneAt === i) setTuneAt(null);
@@ -302,6 +326,7 @@ export default function StudentTutorTuning({
                         }
                       }}
                     >
+                      <SlidersHorizontal size={13} strokeWidth={1.85} aria-hidden="true" />
                       {tuneAt === i ? "다듬기 닫기" : "이 답변 다듬기"}
                     </button>
                   </div>
@@ -375,8 +400,14 @@ export default function StudentTutorTuning({
               }}
             />
             <div className="row gap">
-              <button type="button" className="ghost" disabled={locked || !chat.length} onClick={onClearChat}>새 대화</button>
-              <button className="primary" disabled={locked || !input.trim()}>보내기</button>
+              <button type="button" className="ghost icon-btn" disabled={locked || !chat.length} onClick={onClearChat}>
+                <RotateCcw size={13} strokeWidth={1.85} aria-hidden="true" />
+                새 대화
+              </button>
+              <button className="primary icon-btn" disabled={locked || !input.trim()}>
+                <Send size={14} strokeWidth={1.85} aria-hidden="true" />
+                보내기
+              </button>
             </div>
           </form>
         </div>
@@ -397,7 +428,7 @@ export default function StudentTutorTuning({
                 const down = isCurrent && inFoundation;
                 return (
                   <li key={s.id} className={`ladder-node ${hit ? "hit" : ""} ${past ? "past" : ""} ${down ? "down" : ""}`}>
-                    <i>{isTask ? "★" : idx + 1}</i>
+                    <i>{isTask ? <Flag size={12} strokeWidth={1.85} aria-label="과제" /> : idx + 1}</i>
                     <div>
                       <div className="ladder-kind">
                         {isTask ? "과제" : s.concept || s.goal || `${idx + 1}단계`}
@@ -407,7 +438,10 @@ export default function StudentTutorTuning({
                       <p>{s.question}</p>
                       {f && isCurrent && (
                         <div className={`ladder-foundation ${down ? "active" : ""}`}>
-                          <b>{down ? "↘ 현재 기초 질문 진행 중" : "기초 분기 (막히면 내려갈 질문)"}</b>
+                          <b>
+                            {down && <CornerDownRight size={12} strokeWidth={1.85} aria-hidden="true" />}
+                            {down ? "현재 기초 질문 진행 중" : "기초 분기 (막히면 내려갈 질문)"}
+                          </b>
                           <p>{f.concept ? `[${f.concept}] ` : ""}{f.question}</p>
                         </div>
                       )}
@@ -440,6 +474,7 @@ export default function StudentTutorTuning({
 }
 
 const TUNING_CSS = `
+.icon-btn { display: inline-flex; align-items: center; gap: 5px; }
 .reply-table { white-space: normal; overflow-x: auto; margin: 8px 0 2px; }
 .reply-table table { border-collapse: collapse; font-size: 12.5px; background: #fff; }
 .reply-table th, .reply-table td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
@@ -475,7 +510,7 @@ const TUNING_CSS = `
 .ladder-node.hit i { background: var(--brand); color: #fff; }
 .ladder-node.hit .ladder-kind { color: var(--brand); }
 .tune-status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fafbfd; font-size: 13px; transition: background .25s, border-color .25s; }
-.tune-status-badge { flex: none; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--line); color: var(--ink); }
+.tune-status-badge { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--line); color: var(--ink); }
 .tune-status-text { color: var(--muted); }
 .tune-status.on { border-color: #b9c8f0; background: var(--brand-soft); }
 .tune-status.on .tune-status-badge { background: var(--brand); color: #fff; }
@@ -483,14 +518,14 @@ const TUNING_CSS = `
 .tune-status.down .tune-status-badge { background: #d98a00; color: #fff; }
 .tune-status.down .tune-status-text { color: var(--skip); }
 .turn-flags { display: flex; flex-wrap: wrap; gap: 5px; padding-left: 4px; }
-.turn-flags span { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; line-height: 1.6; }
+.turn-flags span { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; line-height: 1.6; }
 .turn-step { background: var(--brand-soft); color: var(--brand); }
 .turn-down { background: var(--skip-soft); color: var(--skip); border: 1px solid #f2d48a; }
 .turn-up { background: var(--pass-soft); color: var(--pass); border: 1px solid #cfe6d9; }
 .tune-turn.is-foundation .bubble.assistant { box-shadow: inset 3px 0 0 #e0a100; background: #fffaf0; }
 .ladder-has-foundation { font-size: 10.5px; font-weight: 600; padding: 0 6px; border-radius: 999px; border: 1px dashed #e0b44a; color: var(--skip); }
 .ladder-foundation { margin-top: 6px; padding: 6px 9px; border-radius: 8px; border: 1px dashed #e0b44a; background: #fffdf6; }
-.ladder-foundation b { display: block; font-size: 11.5px; color: var(--skip); }
+.ladder-foundation b { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--skip); }
 .ladder-foundation p { margin: 2px 0 0; font-size: 12px; color: var(--ink); }
 .ladder-foundation.active { border-style: solid; border-color: #e0a100; background: var(--skip-soft); box-shadow: 0 0 0 3px rgba(224, 161, 0, .15); animation: tune-pulse 1.6s ease-in-out infinite; }
 .ladder-node.down { border-color: #e0a100; background: #fffaf0; }

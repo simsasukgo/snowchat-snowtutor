@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Copy, History, Plus, RotateCcw, Search, Snowflake, Trash2 } from "lucide-react";
 import { groupByCourse } from "@/lib/v6-library";
 import type { V6Snapshot, V6TutorProject } from "@/lib/v6-types";
 
@@ -68,7 +69,9 @@ export default function TutorSidebar({
 
       <div className="sb-head">
         <div className="sb-brand">
-          <span className="sb-logo" aria-hidden="true">❄</span>
+          <span className="sb-logo" aria-hidden="true">
+            <Snowflake size={18} strokeWidth={1.9} />
+          </span>
           <div>
             <strong>SNOW 튜터랩</strong>
             <small>선수 개념 과목 튜터</small>
@@ -80,11 +83,13 @@ export default function TutorSidebar({
           onClick={onCreateNew}
           disabled={disabled}
         >
-          + 새 과제 튜터 만들기
+          <Plus size={15} strokeWidth={1.85} aria-hidden="true" />
+          새 과제 튜터 만들기
         </button>
       </div>
 
       <div className="sb-search">
+        <Search className="sb-search-icon" size={14} strokeWidth={1.85} aria-hidden="true" />
         <input
           type="search"
           value={query}
@@ -133,7 +138,7 @@ export default function TutorSidebar({
                         onClick={() => onDuplicateProject(p.id)}
                         disabled={disabled}
                       >
-                        ⧉
+                        <Copy size={14} strokeWidth={1.85} aria-hidden="true" />
                       </button>
                       <button
                         type="button"
@@ -143,7 +148,7 @@ export default function TutorSidebar({
                         onClick={() => remove(p)}
                         disabled={disabled}
                       >
-                        🗑
+                        <Trash2 size={14} strokeWidth={1.85} aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -157,6 +162,7 @@ export default function TutorSidebar({
       {active && active.history.length > 0 && (
         <section className="sb-history" aria-label="버전 이력">
           <div className="sb-label">
+            <History size={13} strokeWidth={1.85} aria-hidden="true" />
             버전 이력 <span>{active.history.length}</span>
           </div>
           <ol>
@@ -178,6 +184,7 @@ export default function TutorSidebar({
                       onClick={() => onRestoreSnapshot(active.id, h.id)}
                       disabled={disabled}
                     >
+                      <RotateCcw size={12} strokeWidth={1.85} aria-hidden="true" />
                       되돌리기
                     </button>
                   )}
@@ -199,10 +206,12 @@ const SIDEBAR_CSS = `
 .sb-logo { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: #12389a; color: #fff; font-size: 1.1rem; }
 .sb-brand strong { display: block; font-size: 1rem; color: #12389a; }
 .sb-brand small { display: block; font-size: .75rem; color: #6a7285; }
-.sb-new-btn { width: 100%; padding: 10px 12px; border: 0; border-radius: 9px; background: #12389a; color: #fff; font-weight: 700; font-size: .88rem; cursor: pointer; box-shadow: 0 1px 3px rgba(18,56,154,.25); }
+.sb-new-btn { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 12px; border: 0; border-radius: 9px; background: #12389a; color: #fff; font-weight: 700; font-size: .88rem; cursor: pointer; box-shadow: 0 1px 3px rgba(18,56,154,.25); }
 .sb-new-btn:hover:not(:disabled) { background: #0e2d7d; }
 .sb-new-btn.active { outline: 2px solid #9fb3e6; outline-offset: 2px; }
-.sb-search input { width: 100%; padding: 8px 10px; border: 1px solid #d8dce6; border-radius: 8px; background: #fff; font-size: .84rem; }
+.sb-search { position: relative; }
+.sb-search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #8a91a3; pointer-events: none; }
+.sb-search input { width: 100%; padding: 8px 10px 8px 30px; border: 1px solid #d8dce6; border-radius: 8px; background: #fff; font-size: .84rem; }
 .sb-search input:focus { outline: none; border-color: #12389a; box-shadow: 0 0 0 3px rgba(18,56,154,.1); }
 .sb-label { display: flex; align-items: center; gap: 6px; font-size: .72rem; font-weight: 700; letter-spacing: .04em; color: #6a7285; padding: 0 4px 4px; }
 .sb-label span { background: #e3e7f1; color: #3a4152; border-radius: 999px; padding: 0 7px; font-size: .7rem; }
@@ -220,7 +229,7 @@ const SIDEBAR_CSS = `
 .sb-badge { display: inline-block; padding: 0 6px; border-radius: 5px; background: #e6ecfa; color: #12389a; font-weight: 700; font-size: .7rem; line-height: 1.5; }
 .sb-actions { display: none; align-items: center; gap: 2px; padding-right: 4px; }
 .sb-item:hover .sb-actions, .sb-item.active .sb-actions, .sb-item:focus-within .sb-actions { display: flex; }
-.sb-actions button { width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; font-size: .85rem; color: #5a6275; }
+.sb-actions button { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; font-size: .85rem; color: #5a6275; }
 .sb-actions button:hover:not(:disabled) { background: #dfe4ee; }
 .sb-actions button.danger:hover:not(:disabled) { background: #fde3e0; color: #b42318; }
 .sb-history { max-height: 36vh; overflow-y: auto; border-top: 1px solid #e3e6ee; padding-top: 10px; }
@@ -231,7 +240,7 @@ const SIDEBAR_CSS = `
 .sb-history-note { font-size: .79rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sb-history time { font-size: .7rem; color: #8a91a3; }
 .sb-current { font-size: .7rem; font-weight: 700; color: #17794a; }
-.sb-restore { border: 1px solid #c9d0de; background: #fff; border-radius: 6px; padding: 2px 8px; font-size: .72rem; cursor: pointer; color: #2d3445; white-space: nowrap; }
+.sb-restore { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #c9d0de; background: #fff; border-radius: 6px; padding: 2px 8px; font-size: .72rem; cursor: pointer; color: #2d3445; white-space: nowrap; }
 .sb-restore:hover:not(:disabled) { border-color: #12389a; color: #12389a; }
 .sidebar button:disabled { opacity: .5; cursor: not-allowed; }
 .sb-busy { margin: 2px 4px 0; font-size: .75rem; color: #12389a; }

@@ -3,6 +3,7 @@
 // 수업 뒤 이해도 보고서: 학생이 낸 풀이 기록을 붙여 넣으면 개념별 막힘 비율을 코드로 셉니다.
 // 붙여 넣은 내용은 이 화면에서만 계산하고 저장하거나 모델에 보내지 않습니다.
 import { useMemo, useState } from "react";
+import { AlertCircle, ArrowRight, Check, ClipboardList, Copy, Download, FileDown, FileUp, Info, RotateCcw, Users } from "lucide-react";
 import { buildReteachWorksheetHtml, downloadText, openPrintHtml } from "@/lib/v6-export";
 import {
   RETEACH_THRESHOLD,
@@ -30,11 +31,13 @@ export type ClassReportProps = {
 };
 
 const SAMPLE_COUNT = 20;
+const ICON = { strokeWidth: 1.85, "aria-hidden": true } as const;
 
 export default function ClassReport({ title, courseName, steps, busy, onCreateFollowupTutor }: ClassReportProps) {
   const [text, setText] = useState("");
   const [demoMode, setDemoMode] = useState(false);
   const [printNote, setPrintNote] = useState("");
+  const [copied, setCopied] = useState(false);
   const report = useMemo(() => buildReport(parseRecords(text), steps), [text, steps]);
   // 기준을 넘은 개념이 없으면 막힘 비율이 높은 순으로 2개를 보강 대상으로 잡습니다.
   const targets = useMemo(
@@ -59,6 +62,16 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
     setPrintNote(ok ? "인쇄 창에서 대상을 ‘PDF로 저장’으로 고르면 복습지가 저장됩니다." : "인쇄 창을 열지 못했어요. 팝업 차단을 확인해 주세요.");
   };
 
+  const copyReport = async () => {
+    try {
+      await navigator.clipboard.writeText(reportMarkdown(title, report));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setPrintNote("복사하지 못했어요. ‘보고서 내려받기’를 써 주세요.");
+    }
+  };
+
   const addFiles = async (files: FileList | null) => {
     if (!files?.length) return;
     // 시연 기록 위에 실제 파일을 섞지 않도록 예시는 비우고 실제 집계로 전환합니다.
@@ -71,14 +84,21 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
 
   return (
     <section className="card mt" id="report">
+      <style>{REPORT_CSS}</style>
       <p className="who">수업 뒤에 할 일</p>
       <h2>학생들이 어디서 막혔는지 보기</h2>
-      <p className="hint">
-        ① 학생이 튜터에서 &ldquo;내 풀이 기록 보여 줘&rdquo;를 입력 → ② 나온 표를 LMS 과제로 제출 → ③ 모아서 아래에 붙여 넣기. 이름·학번은 지우고 넣어 주세요.
+      <p className="hint cr-line">
+        <ClipboardList size={14} {...ICON} />
+        <span>
+          학생이 튜터에서 &ldquo;내 풀이 기록 보여 줘&rdquo;를 입력하고, 나온 표를 LMS 과제로 제출하면, 모아서 아래에 붙여 넣으세요. 이름·학번은 지우고 넣어 주세요.
+        </span>
       </p>
       {demoMode && (
-        <p className="banner" role="status">
+        <p className="banner cr-line" role="status">
+          <Info size={14} {...ICON} />
+          <span>
           시연용 가상 학급 {SAMPLE_COUNT}명 풀이 기록입니다(실제 학생 데이터 아님). 직접 붙여 넣거나 파일을 올리면 실제 집계로 전환됩니다.
+          </span>
         </p>
       )}
       <textarea
@@ -93,10 +113,12 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
       />
       <div className="row gap mt-sm">
         <label className="chip">
+          <FileUp size={14} {...ICON} />
           파일 여러 개 넣기 (.txt .md)
           <input type="file" accept=".txt,.md,text/plain,text/markdown" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
         </label>
         <button type="button" className="chip strong" disabled={!steps.length} onClick={loadSample}>
+          <Users size={14} {...ICON} />
           가상 학급 {SAMPLE_COUNT}명 예시 체험
         </button>
         {text && (
@@ -109,12 +131,13 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
               setPrintNote("");
             }}
           >
+            <RotateCcw size={14} {...ICON} />
             지우기
           </button>
         )}
       </div>
 
-      {text.trim() && !report.students && <p className="hint mt">풀이 기록 표를 찾지 못했어요. 단계·답·판정 칸이 있는 표를 붙여 넣어 주세요.</p>}
+      {text.trim() && !report.students && <p className="hint mt cr-line"><AlertCircle size={14} {...ICON} /><span>풀이 기록 표를 찾지 못했어요. 단계·답·판정 칸이 있는 표를 붙여 넣어 주세요.</span></p>}
 
       {report.students > 0 && (
         <>
@@ -153,11 +176,19 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
               </ul>
               <div className="row gap mt-sm">
                 <button type="button" className="primary" onClick={printWorksheet}>
+                  <FileDown size={15} {...ICON} />
                   막힌 개념 5분 복습지 PDF 저장
                 </button>
                 {onCreateFollowupTutor && (
                   <button type="button" className="ghost" disabled={!!busy} onClick={() => onCreateFollowupTutor(targets)}>
-                    {busy ? `${busy}…` : "보강 미니 튜터 바로 만들기 →"}
+                    {busy ? (
+                      `${busy}…`
+                    ) : (
+                      <>
+                        보강 미니 튜터 바로 만들기
+                        <ArrowRight size={15} {...ICON} />
+                      </>
+                    )}
                   </button>
                 )}
               </div>
@@ -182,10 +213,23 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
           ))}
           <p className="note">막대의 분홍 부분이 막힌 비율이에요. 막힘은 힌트나 기초 질문을 썼거나 통과하지 못한 경우예요. 풀이 기록은 튜터가 적은 것이라 채점 자료로 쓰지 않습니다.</p>
           <div className="row end gap">
-            <button type="button" className="ghost" onClick={() => downloadText(`${title}-이해도-보고서.md`, reportMarkdown(title, report))}>보고서 내려받기 (.md)</button>
+            <button type="button" className="ghost" onClick={copyReport}>
+              {copied ? <Check size={14} {...ICON} /> : <Copy size={14} {...ICON} />}
+              {copied ? "복사됨" : "보고서 복사"}
+            </button>
+            <button type="button" className="ghost" onClick={() => downloadText(`${title}-이해도-보고서.md`, reportMarkdown(title, report))}>
+              <Download size={14} {...ICON} />
+              보고서 내려받기 (.md)
+            </button>
           </div>
         </>
       )}
     </section>
   );
 }
+
+const REPORT_CSS = `
+#report .chip, #report .ghost, #report .primary { display: inline-flex; align-items: center; gap: 6px; }
+#report .cr-line { display: flex; align-items: flex-start; gap: 6px; }
+#report .cr-line > svg { flex: none; margin-top: 3px; }
+`;
