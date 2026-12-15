@@ -301,14 +301,18 @@ label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
 .step-btn { flex: none; display: flex; align-items: center; gap: 9px; border: 0; border-radius: 999px; background: transparent; padding: 5px 12px 5px 5px; text-align: left; color: var(--muted); font-size: 15px; font-weight: 500; transition: background 0.15s, color 0.15s; }
 .step-btn:hover:not(:disabled) { color: var(--ink); background: var(--brand-soft); }
 .step-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-.step-btn .step-ico { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #E4E9F3; color: #4A5A70; font-size: 14px; font-weight: 800; }
+.step-btn .step-ico { position: relative; flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #E4E9F3; color: #4A5A70; font-size: 14px; font-weight: 800; }
 .step-btn .step-txt small { display: none; }
 .step-btn .step-txt { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
 .step-btn .step-txt strong { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .step-btn .step-txt small { font-size: 11px; font-weight: 500; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .step-btn .short-label { display: none; }
-.step-btn.ready .step-ico { background: #fff; border: 1.5px solid #B9C8E6; color: var(--brand); }
-.step-btn.done .step-ico { background: var(--pass-soft); border: 1.5px solid #B7E4C7; color: var(--pass); }
+.step-btn.ready .step-ico { background: #fff; border: 1.5px solid var(--brand); color: var(--brand); }
+/* 활동이 있었던 단계: 번호는 그대로 두고 우측 상단에 작은 완료 점만 찍습니다. */
+.step-btn .step-dot { position: absolute; top: -1px; right: -1px; width: 7px; height: 7px; border-radius: 50%; background: var(--pass); box-shadow: 0 0 0 2px #fff; }
+/* 선택 단계(학생 미리보기) 표시: 건너뛰어도 된다는 뜻의 작은 배지 */
+.step-btn .step-opt { flex: none; padding: 0 6px; border: 1px solid #D5DBE7; border-radius: 999px; background: #F4F6FA; color: #6B7689; font-size: 10.5px; font-weight: 600; line-height: 16px; }
+.step-btn.on .step-opt { border-color: #B9C8E6; background: #fff; color: var(--brand); }
 .step-btn.on { background: var(--brand-soft); color: var(--brand); font-weight: 800; }
 .studio-link { text-decoration: none; }
 .sugg-copy-list { display: flex; flex-direction: column; gap: 8px; }
@@ -336,6 +340,7 @@ label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
 @media (max-width: 620px) {
   .step-rail .step-btn { flex-direction: column; padding: 6px 2px; gap: 3px; }
   .step-btn .step-txt strong { font-size: 12px; }
+  .step-btn .step-opt { font-size: 10px; padding: 0 5px; line-height: 14px; }
   .stage-inner .card { padding: 16px; }
   .stage-inner .step-footer { padding: 12px; gap: 8px; }
   .stage-inner .step-footer button { flex: 1 0 100%; }
@@ -343,7 +348,7 @@ label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
   .demo-intro button { width: 100%; }
   .ws-head-title h1 { overflow-wrap: anywhere; }
 }
-.step-btn.on .step-ico { background: var(--brand); color: #fff; }
+.step-btn.on .step-ico { background: var(--brand); border: 1.5px solid var(--brand); color: #fff; }
 
 
 /* 단계 하단 이전/다음 전환 바 */
@@ -752,4 +757,3 @@ html body .app-shell #report .cr-legend em { width: 10px; height: 10px; border-r
 html body .app-shell #report textarea { margin-top: 4px; }
 html body .app-shell #report .row.gap.mt-sm { margin-top: 12px; }
 html body .app-shell #report .note { margin-top: 20px; font-size: 14px; line-height: 1.6; }
-

@@ -68,7 +68,8 @@ export function parseRecords(text: string): StudentRecord[] {
       step: n,
       answer: rawAnswer.replace(/\(\s*기초 질문 거침\s*\)/g, "").trim(),
       verdict: cells[at].startsWith("통과") ? "pass" : cells[at].startsWith("건너뜀") ? "skip" : "fail",
-      hints: Number(cells[at + 1]?.match(/\d+/)?.[0] ?? 0),
+      // 음수("-1", "−1")도 그대로 읽어 점검에서 범위 밖으로 잡히게 합니다. 양수 읽기는 예전과 같습니다.
+      hints: Number(cells[at + 1]?.replace(/−/g, "-").match(/-?\d+/)?.[0] ?? 0),
       foundation: /기초 질문/.test(rawAnswer),
     });
   }
@@ -281,4 +282,218 @@ export function generateSampleClassRecords(steps: PlanStep[], count = 20): strin
     blocks.push(`가상 학생 ${String(k + 1).padStart(2, "0")}\n${header}\n${rows.join("\n")}`);
   }
   return blocks.join("\n\n");
+}
+
+// ---------- 설문·LMS CSV에서 풀이 기록 꺼내기 ----------
+// RFC 4180: 큰따옴표로 감싼 셀은 쉼표·줄바꿈을 품을 수 있고, 셀 안의 큰따옴표는 ""로 적습니다.
+
+function parseCsv(text: string): string[][] {
+  const src = text.replace(/^﻿/, "");
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (quoted) {
+      if (ch === '"') {
+        if (src[i + 1] === '"') {
+          cell += '"';
+          i++;
+        } else quoted = false;
+      } else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && src[i + 1] === "\n") i++;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = "";
+    } else cell += ch;
+  }
+  if (cell || row.length) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows;
+}
+
+const RECORD_HEADER = "| 단계 | 학생 답 | 판정 | 쓴 힌트 수 |";
+
+// 행마다 풀이 기록 표가 든 셀을 찾아, 학생 1명이 1개 기록이 되도록 머리줄을 붙여 잇습니다.
+// 질문 제목만 있는 머리 행, 빈 행, 표가 없는 일반 텍스트 셀은 건너뜁니다.
+export function extractRecordsFromCsv(csvText: string): string {
+  const blocks: string[] = [];
+  for (const row of parseCsv(csvText ?? "")) {
+    for (const cell of row) {
+      const body = cell.trim();
+      if (!body || !/통과|미통과|건너뜀/.test(body)) continue;
+      if (!parseRecords(body).length) continue;
+      blocks.push(`${RECORD_HEADER}\n${body}`);
+    }
+  }
+  return blocks.join("\n\n");
+}
+
+// ---------- 풀이 기록 점검 (조작·복붙 의심) ----------
+// 오탐을 줄이려고 확실한 경우만 잡습니다. 점검 결과는 교수자 확인용 참고이며 자동 감점에 쓰지 않습니다.
+
+export type AuditIssue = {
+  kind: "step_mismatch" | "empty_pass" | "answer_mismatch" | "hint_range" | "duplicate";
+  studentIndex?: number;
+  detail: string;
+};
+
+export type RecordAudit = {
+  totalFlags: number;
+  stepMismatchCount: number;
+  emptyPassCount: number;
+  answerMismatchCount: number;
+  outOfRangeHintCount: number;
+  duplicateGroups: { count: number; sample: string }[];
+  issues: AuditIssue[];
+};
+
+const MAX_ISSUES = 12;
+const MAX_HINTS = 3;
+const ARROW = /→|->/;
+
+// 공백·괄호를 지우고, 숫자 뒤에 붙은 단위·말끝("A", "개", "이요", "%")을 뗍니다.
+const normAnswer = (s: string) =>
+  s
+    .replace(/[−–]/g, "-")
+    .replace(/，/g, ",")
+    .replace(/[\s[\](){}]/g, "")
+    .replace(/(\d)[A-Za-z가-힣%°Ω]+$/, "$1");
+
+// 숫자가 들어 있고 짧은 값형 기대 답만 비교합니다. 글로 설명하는 개념 단계는 건너뜁니다.
+function valueExpected(expected: string): string | null {
+  const e = (expected ?? "").trim();
+  if (!e || e.length > 24 || !/\d/.test(e)) return null;
+  const n = normAnswer(e);
+  return /^[-\d.,/+→>]+$/.test(n) ? n : null;
+}
+
+// "5 → 6"처럼 고친 기록은 오른쪽 최종 답을 봅니다. 기대 답 자체가 화살표 순서면 자르지 않습니다.
+function finalStudentAnswer(answer: string, expected: string): string {
+  if (ARROW.test(expected)) return answer;
+  const parts = answer.split(ARROW);
+  return parts[parts.length - 1];
+}
+
+function answerMatches(answer: string, step: PlanStep, expectedNorm: string): boolean {
+  const a = normAnswer(finalStudentAnswer(answer, step.expected ?? ""));
+  if (!a) return false;
+  if (a.includes(expectedNorm)) return true;
+  const n = Number(a);
+  if (Number.isFinite(n) && n === Number(expectedNorm)) return true;
+  return (step.accept ?? []).some((acc) => {
+    const b = normAnswer(acc);
+    return !!b && (a === b || a.includes(b));
+  });
+}
+
+const signature = (record: StudentRecord) =>
+  record.map((r) => `${r.step}:${normAnswer(r.answer)}:${r.verdict}:${r.hints}`).join("|");
+
+export function auditStudentRecords(records: StudentRecord[], steps: PlanStep[]): RecordAudit {
+  const issues: AuditIssue[] = [];
+  const add = (issue: AuditIssue) => {
+    if (issues.length < MAX_ISSUES) issues.push(issue);
+  };
+  let stepMismatchCount = 0;
+  let emptyPassCount = 0;
+  let answerMismatchCount = 0;
+  let outOfRangeHintCount = 0;
+  const expectedNorms = steps.map((s) => valueExpected(s.expected ?? ""));
+
+  records.forEach((record, si) => {
+    const who = `학생 ${si + 1}`;
+    const seen = new Set<number>();
+    for (const row of record) {
+      // (a) 단계 번호
+      if (!Number.isInteger(row.step) || row.step < 1 || row.step > steps.length) {
+        stepMismatchCount++;
+        add({ kind: "step_mismatch", studentIndex: si, detail: `${who}: 이 튜터에 없는 ${row.step}단계 기록이 있어요 (전체 ${steps.length}단계).` });
+      } else if (seen.has(row.step)) {
+        stepMismatchCount++;
+        add({ kind: "step_mismatch", studentIndex: si, detail: `${who}: ${row.step}단계 기록이 두 번 이상 나와요.` });
+      }
+      seen.add(row.step);
+
+      // (d) 힌트 수
+      if (row.hints < 0 || row.hints > MAX_HINTS) {
+        outOfRangeHintCount++;
+        add({ kind: "hint_range", studentIndex: si, detail: `${who}: ${row.step}단계 힌트 수가 ${row.hints}회예요 (0~${MAX_HINTS}회 범위 밖).` });
+      }
+
+      if (row.verdict !== "pass") continue;
+
+      // (b) 답 없이 통과
+      if (EMPTY_ANSWER.test(row.answer.trim())) {
+        emptyPassCount++;
+        add({ kind: "empty_pass", studentIndex: si, detail: `${who}: ${row.step}단계가 답 없이 통과로 적혀 있어요.` });
+        continue;
+      }
+
+      // (c) 값형 단계인데 기대 답과 다른 답으로 통과
+      const step = steps[row.step - 1];
+      const expectedNorm = expectedNorms[row.step - 1];
+      if (step && expectedNorm && !answerMatches(row.answer, step, expectedNorm)) {
+        answerMismatchCount++;
+        add({
+          kind: "answer_mismatch",
+          studentIndex: si,
+          detail: `${who}: ${row.step}단계 답 "${row.answer}"이(가) 기대 답 "${step.expected}"과 달라 보이는데 통과로 적혀 있어요.`,
+        });
+      }
+    }
+  });
+
+  // (e) 복붙 중복: 정답·힌트 수만 같은 기록은 학생끼리 자연스럽게 겹치므로 증거로 보지 않습니다.
+  //     오답 흔적(미통과 답, "오답 → 정답", 값형 단계의 다른 답)이 2칸 이상 있는 기록만 비교합니다.
+  const offAnswer = (r: RecordRow) => {
+    if (EMPTY_ANSWER.test(r.answer.trim())) return false;
+    const step = steps[r.step - 1];
+    if (!step) return true;
+    if (ARROW.test(r.answer) && !ARROW.test(step.expected ?? "")) return true;
+    if (r.verdict === "fail") return true;
+    const expectedNorm = expectedNorms[r.step - 1];
+    // 서술형 단계는 표현이 달라도 오답이라 단정할 수 없어 세지 않습니다.
+    return expectedNorm ? !answerMatches(r.answer, step, expectedNorm) : false;
+  };
+  const distinctive = (record: StudentRecord) => record.filter(offAnswer).length >= 2;
+  const groups = new Map<string, number[]>();
+  records.forEach((record, si) => {
+    if (record.length < 2) return;
+    if (!record.some((r) => !EMPTY_ANSWER.test(r.answer.trim()))) return;
+    if (!distinctive(record)) return;
+    const key = signature(record);
+    groups.set(key, [...(groups.get(key) ?? []), si]);
+  });
+  const duplicateGroups: RecordAudit["duplicateGroups"] = [];
+  for (const members of groups.values()) {
+    if (members.length < 2) continue;
+    const first = records[members[0]];
+    const sample = first.map((r) => `${r.step}단계 ${r.answer || "-"}`).join(" / ");
+    duplicateGroups.push({ count: members.length, sample });
+    add({
+      kind: "duplicate",
+      studentIndex: members[0],
+      detail: `학생 ${members.map((i) => i + 1).join(", ")}: 답·판정·힌트 수가 모두 같은 기록이에요 (복붙 의심 ${members.length}명).`,
+    });
+  }
+
+  return {
+    totalFlags: stepMismatchCount + emptyPassCount + answerMismatchCount + outOfRangeHintCount + duplicateGroups.length,
+    stepMismatchCount,
+    emptyPassCount,
+    answerMismatchCount,
+    outOfRangeHintCount,
+    duplicateGroups,
+    issues,
+  };
 }
