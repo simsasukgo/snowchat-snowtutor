@@ -24,6 +24,8 @@ import ClassReport from "@/components/ClassReport";
 import ExportModal from "@/components/ExportModal";
 import { BrandMark } from "@/components/BrandLogo";
 import MaterialUploadBox from "@/components/MaterialUploadBox";
+import StudioVerifyPanel from "@/components/StudioVerifyPanel";
+import StudioVisualGuide from "@/components/StudioVisualGuide";
 import StudentTutorTuning, { type TunedMsg } from "@/components/StudentTutorTuning";
 import TutorSidebar from "@/components/TutorSidebar";
 import { splitAnswerLines } from "@/lib/answer-lines";
@@ -51,6 +53,7 @@ import {
   type Built,
   type Form,
   type PlanStep,
+  type StudioVerifyReport,
   type TeacherCriterion,
   type V6TutorProject,
 } from "@/lib/v6-types";
@@ -681,6 +684,14 @@ export default function Page() {
     await runWorkflow(professorMessage(followupForm), null, followupForm, active.built.mock);
   };
 
+  const handleStudioVerified = (chatbotId: string, report: StudioVerifyReport) => {
+    if (!active) return;
+    const nextBuilt: Built = { ...active.built, studioChatbotId: chatbotId, studioVerify: report };
+    const updated: V6TutorProject = { ...active, built: nextBuilt, updatedAt: new Date().toISOString() };
+    setProjects((prev) => upsertProject(prev, updated));
+    markDone("publish", true, active.id);
+  };
+
   const plan = active?.built.plans[0];
   const lastReply = chat.at(-1);
   const previewRecord = lastReply?.role === "assistant"
@@ -1153,6 +1164,9 @@ export default function Page() {
                         <span>SNOWCHAT 새 챗봇 만들기 (새 탭)</span>
                       </a>
                     </div>
+                    <div className="mt">
+                      <StudioVisualGuide />
+                    </div>
                     <div className="field mt">
                       <div className="publish-head">
                         <b>프롬프트 &rarr; [동작] 탭의 프롬프트 칸</b>
@@ -1180,6 +1194,20 @@ export default function Page() {
                     <p className="hint">챗봇의 공개 링크와 아래 안내 문안을 과제 공지에 붙이세요.</p>
                     <pre className="mt-sm">{notice}</pre>
                     <div className="row end"><Copy text={notice} label="안내 문안 복사" onCopied={() => markDone("publish")} /></div>
+                  </section>
+                  <section className="card">
+                    <h2>실제 챗봇 자동 검증</h2>
+                    <p className="hint">올린 챗봇이 학생에게 정답을 알려 주지 않는지 확인하고 스토어 게시를 준비해요.</p>
+                    <div className="mt-sm">
+                      <StudioVerifyPanel
+                        key={active.id}
+                        plan={plan}
+                        initialChatbotId={active.built.studioChatbotId}
+                        initialReport={active.built.studioVerify ?? null}
+                        onVerified={handleStudioVerified}
+                        disabled={!!busy}
+                      />
+                    </div>
                   </section>
                   <section className="card pdf-card">
                     <div>
