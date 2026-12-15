@@ -19,9 +19,8 @@ export default function QualityGateBadge({ report }: QualityGateBadgeProps) {
       <div className="qg-bar">
         <b className="qg-title">
           {ok ? <ShieldCheck size={15} strokeWidth={1.85} aria-hidden="true" /> : <AlertTriangle size={15} strokeWidth={1.85} aria-hidden="true" />}
-          {ok ? "자동 품질 검증 통과" : `자동 품질 검증 확인 필요 (${report.violations.length}건)`}
+          {ok ? "자동 점검 통과" : `자동 점검 확인 필요 (${report.violations.length}건)`}
         </b>
-        {ok && report.summary && <span className="qg-summary">{report.summary}</span>}
         {ok && report.repaired && retries > 0 && <span className="qg-chip">자동 복구 {retries}회</span>}
         {!ok && retries > 0 && <span className="qg-chip">재시도 {retries}회</span>}
         <button type="button" className="qg-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
@@ -32,6 +31,7 @@ export default function QualityGateBadge({ report }: QualityGateBadgeProps) {
 
       {open && (
         <div className="qg-detail">
+          {report.summary && <p className="qg-sum">{report.summary}</p>}
           <ul className="qg-checks">
             {report.checks.map((c) => {
               const state = c.skipped ? "skip" : c.passed ? "pass" : "fail";
@@ -134,6 +134,11 @@ export default function QualityGateBadge({ report }: QualityGateBadgeProps) {
           border-top: 1px solid var(--line);
           background: #fff;
           padding: 10px 12px;
+        }
+        .qg-sum {
+          margin: 0 0 8px;
+          font-size: 12.5px;
+          color: var(--muted);
         }
         .qg-checks {
           list-style: none;

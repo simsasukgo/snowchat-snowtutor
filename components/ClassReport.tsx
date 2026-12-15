@@ -100,7 +100,7 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
         <p className="banner cr-line" role="status">
           <Info size={14} {...ICON} />
           <span>
-          {source}의 풀이 기록입니다. 실제 학생 데이터가 아닙니다.
+          {source}의 풀이 기록이에요(실제 학생 데이터 아님). 직접 붙여 넣거나 파일을 올리면 실제 집계로 전환돼요.
           </span>
         </p>
       )}

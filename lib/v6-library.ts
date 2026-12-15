@@ -204,3 +204,34 @@ export function groupByCourse(projects: V6TutorProject[], query: string): { cour
   }
   return [...groups.entries()].map(([course, items]) => ({ course, items }));
 }
+
+// ── 백업 파일: 서버 없이 튜터를 파일로 옮깁니다. ──
+export const BACKUP_KIND = "snow-tutorlab-backup";
+
+export function buildBackup(projects: V6TutorProject[]): string {
+  return JSON.stringify({ kind: BACKUP_KIND, version: 1, exportedAt: now(), projects }, null, 2);
+}
+
+/** 백업 파일 글을 읽어 튜터 목록으로 돌려줍니다. 형식이 맞지 않으면 null. */
+export function parseBackup(text: string): V6TutorProject[] | null {
+  try {
+    const data = JSON.parse(text);
+    const list = Array.isArray(data) ? data : data && data.kind === BACKUP_KIND ? data.projects : null;
+    if (!Array.isArray(list)) return null;
+    return list
+      .filter(isProject)
+      .map((p) => ({ ...p, form: { ...EMPTY_FORM, ...p.form }, built: normalizeBuilt(p.built) }));
+  } catch {
+    return null;
+  }
+}
+
+/** 같은 id가 있으면 더 최근에 고친 쪽을 남기고, 없으면 새로 더합니다. */
+export function mergeProjects(list: V6TutorProject[], incoming: V6TutorProject[]): V6TutorProject[] {
+  const byId = new Map(list.map((p) => [p.id, p]));
+  for (const p of incoming) {
+    const old = byId.get(p.id);
+    if (!old || time(p.updatedAt) > time(old.updatedAt)) byId.set(p.id, p);
+  }
+  return [...byId.values()].sort(byUpdatedDesc);
+}

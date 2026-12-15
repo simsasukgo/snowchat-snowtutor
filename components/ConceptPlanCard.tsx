@@ -162,10 +162,6 @@ export default function ConceptPlanCard({
                 <Pencil size={14} strokeWidth={1.85} aria-hidden="true" />
                 단계 편집
               </button>
-              <button type="button" className="primary icon-btn" onClick={onOpenExport}>
-                <FileDown size={14} strokeWidth={1.85} aria-hidden="true" />
-                PDF 미리보기 · 저장
-              </button>
             </>
           ) : (
             <>
@@ -181,7 +177,7 @@ export default function ConceptPlanCard({
       </div>
 
       <p className="hint mt-sm">
-        {title} · 학생은 아래 개념을 위에서부터 하나씩 확인받은 뒤 과제를 풉니다. 모르는 개념이 나오면 더 쉬운 질문으로 내려갑니다.
+        학생은 아래 개념을 위에서부터 하나씩 확인받은 뒤 과제를 풀어요. 막히면 더 쉬운 질문으로 내려갑니다.
         {built.mock && " (모의 응답)"}
       </p>
 
@@ -509,18 +505,18 @@ const FLOW_CSS = `
 .icon-btn { display: inline-flex; align-items: center; gap: 5px; }
 .flow-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line, #dfe4ee); color: var(--ink, #14213d); font-weight: 600; white-space: nowrap; }
 .flow-pill.is-branch { background: var(--skip-soft, #fff4d6); border-color: #f0d79a; color: var(--skip, #8a6100); }
-.flow-pill.is-task { background: var(--brand-soft, #e8eefc); border-color: #b9c8ef; color: var(--brand, #12389a); }
+.flow-pill.is-task { background: var(--brand-soft, #e8eefc); border-color: #b9c8ef; color: var(--brand, #1B3B7A); }
 .flow-arrow { flex: none; color: var(--muted, #5b6577); }
 .flow-ladder { list-style: none; margin: 14px 0 0; padding: 0; }
 .flow-step { position: relative; display: grid; grid-template-columns: 36px 1fr; gap: 12px; padding-bottom: 16px; }
 .flow-step:last-child { padding-bottom: 0; }
 .flow-rail { position: relative; display: flex; justify-content: center; }
 .flow-step:not(:last-child) .flow-rail::after { content: ""; position: absolute; top: 34px; bottom: -16px; left: 50%; width: 2px; transform: translateX(-50%); background: linear-gradient(var(--brand-soft, #e8eefc), var(--line, #dfe4ee)); }
-.flow-num { position: relative; z-index: 1; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 2px solid var(--brand, #12389a); color: var(--brand, #12389a); font-weight: 800; font-size: .9rem; }
+.flow-num { position: relative; z-index: 1; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 2px solid var(--brand, #1B3B7A); color: var(--brand, #1B3B7A); font-weight: 800; font-size: .9rem; }
 .flow-body { min-width: 0; padding: 10px 14px 12px; border: 1px solid var(--line, #dfe4ee); border-radius: 12px; background: var(--card, #fff); }
 .flow-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
 .flow-title { margin: 0 6px 0 0; font-weight: 700; font-size: .98rem; color: var(--ink, #14213d); }
-.flow-badge { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 6px; font-size: .72rem; font-weight: 700; background: var(--brand-soft, #e8eefc); color: var(--brand, #12389a); }
+.flow-badge { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 6px; font-size: .72rem; font-weight: 700; background: var(--brand-soft, #e8eefc); color: var(--brand, #1B3B7A); }
 .flow-badge.is-branch { background: var(--skip-soft, #fff4d6); color: var(--skip, #8a6100); }
 .flow-badge.is-task { background: #fff; border: 1px solid #b9c8ef; }
 .flow-label { margin: 0; font-size: .74rem; color: var(--muted, #5b6577); font-weight: 600; }
@@ -534,12 +530,12 @@ const FLOW_CSS = `
 .flow-pill.is-source { background: var(--pass-soft, #e6f4ec); border-color: #cfe6d9; color: var(--pass, #17794a); }
 .flow-pill.is-out { background: #fff1e0; border-color: #f3c99a; color: #9a4d00; }
 .flow-pill.is-stripped { background: var(--fail-soft, #fdecea); border-color: #f0b8b3; color: var(--fail, #b3261e); cursor: help; }
-.flow-badge.is-source { background: var(--brand-soft, #e8eefc); color: var(--brand, #12389a); font-weight: 600; }
+.flow-badge.is-source { background: var(--brand-soft, #e8eefc); color: var(--brand, #1B3B7A); font-weight: 600; }
 .flow-badge.is-source.is-verified { background: var(--pass-soft, #e6f4ec); color: var(--pass, #17794a); }
 .flow-badge.is-out { background: #fff1e0; color: #9a4d00; border: 1px solid #f3c99a; }
-.flow-step.is-task .flow-num { background: var(--brand, #12389a); color: #fff; }
+.flow-step.is-task .flow-num { background: var(--brand, #1B3B7A); color: #fff; }
 .flow-step.is-task .flow-body { background: var(--brand-soft, #e8eefc); border: 1.5px solid #b9c8ef; }
-.flow-step.is-task .flow-title { color: var(--brand, #12389a); }
+.flow-step.is-task .flow-title { color: var(--brand, #1B3B7A); }
 @media (max-width: 640px) {
   .flow-step { grid-template-columns: 28px 1fr; gap: 8px; }
   .flow-num { width: 26px; height: 26px; font-size: .8rem; }

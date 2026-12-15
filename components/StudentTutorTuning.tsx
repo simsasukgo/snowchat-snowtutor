@@ -249,7 +249,7 @@ export default function StudentTutorTuning({
       <div className="row between gap">
         <div>
           <p className="who">{showTools ? "교수자 · 답변 검토" : "학생 화면 미리보기"}</p>
-          <h2>{showTools ? "전체 질문과 답변 다듬기" : "학생의 입장에서 풀어 보세요"}</h2>
+          <h2>{showTools ? "전체 질문과 답변 다듬기" : "학생 입장에서 써 보고 바로 다듬기"}</h2>
         </div>
         <button className="ghost icon-btn" type="button" aria-expanded={showTools} disabled={locked}
           onClick={() => setShowTools(!showTools)}>
@@ -258,8 +258,8 @@ export default function StudentTutorTuning({
       </div>
       <p className="hint">
         {showTools
-          ? "전체 단계는 교수자만 확인합니다. 답변 아래에서 보완할 내용을 적어 주세요."
-          : "실제 학생은 공유받은 SNOWCHAT에서 풉니다. 여기서는 정답을 요구하거나 일부러 틀려 보세요."}
+          ? "전체 단계는 교수자만 확인해요. 마음에 안 드는 답변은 이 답변 다듬기로 고칠 수 있어요."
+          : "답을 요구하거나 일부러 틀려 보세요. 실제 학생은 공유받은 SNOWCHAT에서 풀어요."}
       </p>
 
       {showTools && <div className={`tune-status ${currentId === null ? "idle" : inFoundation ? "down" : "on"}`} role="status" aria-live="polite">
@@ -273,11 +273,11 @@ export default function StudentTutorTuning({
         </span>
         <span className="tune-status-text">
           {currentId === null
-            ? "학생 메시지를 보내면 튜터가 어느 단계에 있는지 여기에 표시됩니다."
+            ? "메시지를 보내면 진행 단계가 여기에 표시돼요."
             : inFoundation
-              ? "학생이 막혀 더 쉬운 기초 질문으로 내려갔습니다. 답하면 본 개념으로 돌아옵니다."
+              ? "학생이 막혀 더 쉬운 기초 질문으로 내려갔어요. 답하면 본 개념으로 돌아와요."
               : lastTurn?.returned
-                ? "기초 질문을 마치고 본 개념으로 돌아왔습니다."
+                ? "기초 질문을 마치고 본 개념으로 돌아왔어요."
                 : stepName(currentId)}
         </span>
       </div>}
@@ -492,7 +492,7 @@ export default function StudentTutorTuning({
           </div>
         </aside>}
       </div>
-      <p className="hint mt-sm">이름과 학번은 입력하지 마세요. 표를 복사하거나 수업 후 피드백에서 체험 기록을 불러올 수 있습니다.</p>
+      <p className="hint mt-sm">이름·학번은 입력하지 마세요. 대화는 이 브라우저에만 있으며, 표를 복사하거나 학급 분석에서 체험 기록을 불러올 수 있어요.</p>
     </section>
   );
 }
