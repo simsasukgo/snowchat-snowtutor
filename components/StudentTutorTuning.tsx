@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, Copy, CornerDownRight, CornerUpRight, Flag, RotateCcw, Send, SlidersHorizontal } from "lucide-react";
 import type { Msg } from "@/lib/types";
+import { BrandMark } from "./BrandLogo";
 import type { Built, PlanStep } from "@/lib/v6-types";
 
 export type TunedMsg = Msg & {
@@ -247,10 +248,7 @@ export default function StudentTutorTuning({
     <section className="card mt" id="try">
       <style>{TUNING_CSS}</style>
       <div className="row between gap">
-        <div>
-          <p className="who">{showTools ? "교수자 · 답변 검토" : "학생 화면 미리보기"}</p>
-          <h2>{showTools ? "전체 질문과 답변 다듬기" : "학생 입장에서 써 보고 바로 다듬기"}</h2>
-        </div>
+        <h2>{showTools ? "전체 질문과 답변 다듬기" : "학생 입장에서 써 보고 바로 다듬기"}</h2>
         <button className="ghost icon-btn" type="button" aria-expanded={showTools} disabled={locked}
           onClick={() => setShowTools(!showTools)}>
           <SlidersHorizontal size={15} /> {showTools ? "교수자 도구 닫기" : "교수자 도구 열기"}
@@ -268,7 +266,7 @@ export default function StudentTutorTuning({
           {currentId === null
             ? "대화 시작 전"
             : inFoundation
-              ? `${steps[stepIndex(currentId)]?.kind === "task" ? "과제 단계" : `${currentNo}단계`} 기초 질문 분기 중`
+              ? `${steps[stepIndex(currentId)]?.kind === "task" ? "과제 단계" : `${currentNo}단계`} 기초 질문 중`
               : `${steps[stepIndex(currentId)]?.kind === "task" ? "과제 단계" : `${currentNo}단계`} 진행 중`}
         </span>
         <span className="tune-status-text">
@@ -286,10 +284,11 @@ export default function StudentTutorTuning({
         <div className="tuning-chat">
           <div className="chathead">
             <div className="row gap">
+              <span className="chat-avatar"><BrandMark size={26} simple /></span>
               <b>{title} 튜터</b>
               <span className="tune-version">{version}</span>
             </div>
-            <span>{built.mock ? "모의 체험 · 예시 응답" : "SNOWCHAT API로 실행"}</span>
+            <span className={built.mock ? "chat-mode is-mock" : "chat-mode"}>{built.mock ? "체험 모드" : "SNOWCHAT API로 실행"}</span>
           </div>
 
           <details className="preview-problem" open={!chat.length}>
@@ -440,7 +439,7 @@ export default function StudentTutorTuning({
           <div className="tune-section">
             <h4>
               선수 개념 진행{" "}
-              <small>{currentId === null ? "대화 시작 전" : `${currentNo}단계 ${inFoundation ? "기초 질문 분기 중" : "진행 추정"}`}</small>
+              <small>{currentId === null ? "대화 시작 전" : `${currentNo}단계 ${inFoundation ? "기초 질문 중" : "진행 추정"}`}</small>
             </h4>
             <ol className="ladder-track">
               {steps.map((s, idx) => {
@@ -456,15 +455,15 @@ export default function StudentTutorTuning({
                     <div>
                       <div className="ladder-kind">
                         {isTask ? "과제" : s.concept || s.goal || `${idx + 1}단계`}
-                        {isCurrent && <em>{down ? "기초 분기 중" : "현재 진행"}</em>}
-                        {f && !isCurrent && <span className="ladder-has-foundation">기초 분기 있음</span>}
+                        {isCurrent && <em>{down ? "기초 질문 중" : "현재 진행"}</em>}
+                        {f && !isCurrent && <span className="ladder-has-foundation">기초 질문 있음</span>}
                       </div>
                       <p>{s.question}</p>
                       {f && isCurrent && (
                         <div className={`ladder-foundation ${down ? "active" : ""}`}>
                           <b>
                             {down && <CornerDownRight size={12} strokeWidth={1.85} aria-hidden="true" />}
-                            {down ? "현재 기초 질문 진행 중" : "기초 분기 (막히면 내려갈 질문)"}
+                            {down ? "현재 기초 질문 진행 중" : "기초 질문 (막히면 내려가요)"}
                           </b>
                           <p>{f.concept ? `[${f.concept}] ` : ""}{f.question}</p>
                         </div>
@@ -492,7 +491,7 @@ export default function StudentTutorTuning({
           </div>
         </aside>}
       </div>
-      <p className="hint mt-sm">이름·학번은 입력하지 마세요. 대화는 이 브라우저에만 있으며, 표를 복사하거나 학급 분석에서 체험 기록을 불러올 수 있어요.</p>
+      <p className="hint mt-sm">이름·학번은 입력하지 마세요. 대화는 이 브라우저에만 저장돼요.</p>
     </section>
   );
 }

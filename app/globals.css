@@ -1,8 +1,9 @@
 :root {
-  --ink: #17243D;
-  --muted: #44546B;
-  --line: #DDE3EF;
-  --bg: #f5f7fb;
+  --ink: #191F28;
+  --muted: #5B6573;
+  --line: #ECEFF3;
+  --fill: #F2F4F6;
+  --bg: #F2F4F6;
   --card: #fff;
   --brand: #1B3B7A;
   --brand-soft: #E5EBF7;
@@ -294,7 +295,7 @@ label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
 @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
 /* 통합 5단계 워크플로우 레일 */
-.step-rail { display: flex; align-items: center; gap: 6px; margin: 4px 0 22px; padding: 0; background: none; border: 0; overflow-x: auto; }
+.step-rail { display: flex; align-items: center; gap: 6px; margin: 14px 0 22px; padding: 0; background: none; border: 0; overflow-x: auto; }
 .step-rail-sep { flex: none; display: block; width: 28px; height: 2px; background: #CBD3E4; font-size: 0; overflow: hidden; }
 .step-rail-sep svg { display: none; }
 .step-btn { flex: none; display: flex; align-items: center; gap: 9px; border: 0; border-radius: 999px; background: transparent; padding: 5px 12px 5px 5px; text-align: left; color: var(--muted); font-size: 15px; font-weight: 500; transition: background 0.15s, color 0.15s; }
@@ -316,12 +317,14 @@ label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
 .studio-link { text-decoration: none; }
 .sugg-copy-list { display: flex; flex-direction: column; gap: 8px; }
 .sugg-copy-text { flex: 1; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 14px; color: var(--ink); }
-.stage-position { display: flex; gap: 12px; margin: 18px 0 8px; align-items: baseline; color: var(--muted); font-size: 13px; }
-.stage-position span:first-child { color: var(--brand); font-weight: 700; }
-.stage-position strong { color: var(--ink); }
-.demo-intro { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin: 0 0 24px; padding: 20px 22px; border-radius: 14px; background: var(--brand-soft); border-left: 4px solid var(--brand); }
-.demo-intro h2 { font-size: 18px; line-height: 1.45; max-width: 34em; }
-.demo-intro .hint { margin: 8px 0 0; }
+.demo-intro { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin: 0 0 20px; padding: 12px 16px; border-radius: 12px; background: var(--brand-soft); }
+.demo-intro h2 { font-size: 15px; line-height: 1.45; max-width: 34em; }
+.demo-intro .hint { margin: 2px 0 0; font-size: 13px; }
+.optional-fold { margin-top: 18px; }
+.optional-fold > summary .hint { font-weight: 400; margin-left: 8px; }
+.flow-fold { margin-top: 12px; }
+.flow-fold > summary .hint { font-weight: 400; margin-left: 8px; }
+.flow-fold .flow-ladder { margin-top: 4px; }
 .demo-intro button { flex: none; }
 .stage-inner { overflow-wrap: anywhere; }
 .stage-inner .row > * { min-width: 0; }
@@ -339,7 +342,6 @@ label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
   .step-btn .step-txt strong { font-size: 12px; }
   .step-btn .step-opt { font-size: 10px; padding: 0 5px; line-height: 14px; }
   .stage-inner .card { padding: 16px; }
-  .stage-position { gap: 8px; flex-wrap: wrap; }
   .stage-inner .step-footer { padding: 12px; gap: 8px; }
   .stage-inner .step-footer button { flex: 1 0 100%; }
   .demo-intro { padding: 16px; }
@@ -402,3 +404,356 @@ label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
 .toast { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 16px; padding: 12px 16px; border-radius: 14px; background: var(--brand-soft); color: var(--brand); font-size: 14.5px; font-weight: 600; }
 .error { border-radius: 14px; }
 @media (max-width: 860px) { .main-stage { padding: 20px 16px 48px; } .step-btn .step-txt { display: none; } .step-btn.on .step-txt { display: flex; } }
+
+/* ===== 토스 스타일 정리: 그림자·테두리·상자를 걷어내고 여백과 면으로만 구분합니다 ===== */
+.app-shell { background: #fff; }
+.app-shell h1 { font-weight: 800; }
+.app-shell .ws-head-title h1 { font-size: 30px; letter-spacing: -0.03em; }
+.app-shell h2 { font-size: 24px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.35; }
+.app-shell h3 { font-size: 17px; font-weight: 700; }
+.app-shell .hint { color: var(--muted); }
+
+/* 카드: 테두리·그림자·배경 없이 본문처럼 */
+.app-shell .card { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 8px 0 12px; }
+.app-shell .stage-inner .card { padding: 8px 0 12px; }
+.app-shell .field { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 24px 0 8px; margin-top: 8px; }
+.app-shell .field.done { background: none; }
+.app-shell .field.pdf-callout { background: none; border-top: 1px solid var(--line); }
+.app-shell .context-box { border: 0; background: none; padding: 0; margin-top: 20px; }
+.app-shell .context-box-head { margin-bottom: 12px; }
+.app-shell details { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 0; margin-top: 16px; }
+.app-shell details[open] { padding-bottom: 12px; }
+.app-shell summary { padding: 16px 0; }
+.app-shell .context-box details { margin-top: 12px; }
+.app-shell .preview-problem { border: 0; border-radius: 12px; background: var(--fill); padding: 10px 16px; margin: 12px 12px 0; max-height: 150px; }
+.app-shell .preview-problem[open] { padding-bottom: 10px; }
+.app-shell .preview-problem summary { padding: 4px 0; }
+.app-shell .note { border-top: 0; padding-top: 0; }
+
+/* 입력창: 테두리 대신 옅은 회색 면 */
+.app-shell textarea, .app-shell input.text, .app-shell select { border: 0; background: var(--fill); border-radius: 14px; padding: 15px 16px; margin-top: 8px; }
+.app-shell textarea:focus-visible, .app-shell input.text:focus-visible, .app-shell select:focus-visible { outline: 2px solid var(--brand); outline-offset: 0; background: #fff; }
+.app-shell label { font-size: 14px; font-weight: 700; color: #333D4B; }
+.app-shell .composer textarea { margin: 0; }
+.app-shell .tune-bar textarea, .app-shell .criteria-box textarea { background: #fff; }
+
+/* 버튼: 테두리 없는 면 버튼 */
+.app-shell .ghost { background: var(--fill); border: 0; color: #333D4B; padding: 12px 18px; border-radius: 14px; }
+.app-shell .ghost:hover:not(:disabled) { background: #E8EBEF; }
+.app-shell .primary { padding: 14px 24px; border-radius: 14px; }
+.app-shell .chip { background: var(--fill); border: 0; color: #333D4B; padding: 8px 15px; }
+.app-shell .chip:hover:not(:disabled) { background: #E8EBEF; }
+.app-shell .chip.strong { background: var(--brand-soft); color: var(--brand); }
+.app-shell .chip.sel { background: var(--brand); color: #fff; }
+.app-shell .link { color: var(--muted); }
+
+/* 알림과 안내: 면만 남기고 테두리 제거 */
+.app-shell .banner, .app-shell .error, .app-shell .status, .app-shell .ok { border-radius: 14px; padding: 12px 16px; }
+.app-shell .demo-intro { background: var(--fill); border-left: 0; border-radius: 16px; }
+.app-shell .guide { border: 0; background: #F9FAFB; border-radius: 24px; }
+.app-shell .guide-steps li { background: none; padding: 8px 0; }
+.app-shell .guide-no { background: var(--brand-soft); color: var(--brand); }
+.app-shell .upload-drop { border: 0; background: var(--fill); border-radius: 16px; }
+.app-shell .upload-drop.over { background: var(--brand-soft); }
+.app-shell .toast { border-radius: 14px; }
+.app-shell .sugg-copy-text { border: 0; background: var(--fill); border-radius: 12px; }
+
+/* 하단 이동 바: 그림자·테두리 없이 윗선만 */
+.app-shell .step-footer { bottom: 0; margin-top: 28px; padding: 16px 0; background: rgba(255, 255, 255, 0.96); border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+@media (max-width: 720px) { .app-shell .step-footer { padding: 12px 0; bottom: 0; } }
+
+/* 2단계: 채점 기준과 학습 흐름 */
+.app-shell .criteria-box { border: 0; border-radius: 0; padding: 0; margin: 28px 0; }
+.app-shell .criteria-box li { border-top: 1px solid var(--line); padding: 14px 2px; }
+.app-shell .flow-summary { border: 0; background: none; padding: 0; }
+.app-shell .flow-pill { background: var(--fill); border: 0; }
+.app-shell .flow-pill.is-branch { background: var(--skip-soft); }
+.app-shell .flow-pill.is-task { background: var(--brand-soft); }
+.app-shell .flow-pill.is-source { background: var(--pass-soft); }
+.app-shell .flow-pill.is-out { background: #fff1e0; }
+.app-shell .flow-pill.is-stripped { background: var(--fail-soft); }
+.app-shell .flow-body { border: 0; background: none; padding: 4px 0 8px; }
+.app-shell .flow-step.is-task .flow-body { border: 0; background: none; }
+.app-shell .flow-badge.is-task { border: 0; background: var(--brand-soft); }
+.app-shell .flow-badge.is-out { border: 0; }
+.app-shell .foundation-branch { border: 0; border-left: 3px solid #E5C65A; border-radius: 0; background: none; padding: 2px 0 2px 14px; margin-left: 4px; }
+.app-shell .foundation-branch::before { display: none; }
+
+/* 3단계: 학생 미리보기 */
+.app-shell .tuning-chat { border: 0; border-radius: 24px; background: #F9FAFB; }
+.app-shell .chathead { border-bottom: 0; background: none; padding: 16px 20px 8px; }
+.app-shell .composer { border-top: 0; padding: 12px 16px 16px; }
+.app-shell .composer textarea { background: #fff; }
+.app-shell .bubble.assistant { background: var(--fill); }
+.app-shell .tune-status, .app-shell .tune-bar { border: 0; background: var(--fill); }
+.app-shell .tune-status.on { background: var(--brand-soft); }
+.app-shell .tune-status.down { background: var(--skip-soft); }
+.app-shell .tuning-panel { border: 0; background: #F9FAFB; border-radius: 24px; }
+.app-shell .ladder-node { border: 0; background: #fff; }
+.app-shell .ladder-node.hit { background: var(--brand-soft); }
+.app-shell .ladder-node.down { background: var(--skip-soft); }
+.app-shell .ladder-foundation { border: 0; background: var(--skip-soft); }
+.app-shell .ladder-foundation.active { border: 0; box-shadow: none; animation: none; }
+.app-shell .tune-rules li { border: 0; }
+.app-shell .turn-down, .app-shell .turn-up { border: 0; }
+.app-shell .tune-turn.is-foundation .bubble.assistant { box-shadow: none; background: var(--skip-soft); }
+
+/* 5단계 막힘 막대 */
+.app-shell .bar { height: 8px; border-radius: 4px; }
+
+/* 로고 */
+.app-shell .brand-hero { display: flex; justify-content: center; margin: 4px 0 20px; }
+.app-shell .brand-hero svg { animation: brand-rise 1.8s ease-in-out infinite; }
+@keyframes brand-rise { 50% { transform: translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) { .app-shell .brand-hero svg { animation: none; } }
+.app-shell .chat-avatar { flex: none; display: inline-flex; margin-right: 2px; }
+.app-shell .guide-head h2 { display: flex; align-items: center; gap: 10px; }
+
+/* ===== 구분감 보강: 연회색 바탕 위에 흰 카드, 카드 안쪽은 옅은 면으로 나눕니다 (테두리·그림자 없음) ===== */
+body, .app-shell { background: var(--bg); }
+.app-shell .card, .app-shell .stage-inner .card { background: #fff; border-radius: 24px; padding: 32px; }
+.app-shell .sidebar { background: #fff; }
+.app-shell .step-rail { margin: 18px 0 20px; }
+.app-shell .field { background: #F7F8FA; border: 0; border-radius: 16px; padding: 20px 22px; margin-top: 14px; }
+.app-shell .field.done { background: var(--pass-soft); }
+.app-shell .field.pdf-callout { background: #EEF3FF; border: 0; }
+.app-shell .context-box { background: #F7F8FA; border-radius: 16px; padding: 20px 22px; margin-top: 20px; }
+.app-shell details { background: #F7F8FA; border: 0; border-radius: 16px; padding: 0 20px; margin-top: 14px; }
+.app-shell details[open] { padding-bottom: 16px; }
+.app-shell .context-box details { background: #fff; }
+.app-shell .preview-problem { background: #F7F8FA; margin: 12px 12px 0; }
+.app-shell .criteria-box { background: #F7F8FA; border-radius: 16px; padding: 22px 24px; margin: 24px 0; }
+.app-shell .criteria-box textarea { background: #fff; }
+.app-shell .flow-body { background: #F7F8FA; border-radius: 14px; padding: 12px 16px 14px; }
+.app-shell .flow-step.is-task .flow-body { background: var(--brand-soft); }
+.app-shell .flow-pill { background: #fff; border: 1px solid #E5E8EB; }
+.app-shell .flow-pill.is-branch { background: var(--skip-soft); border-color: transparent; }
+.app-shell .flow-pill.is-task { background: var(--brand-soft); border-color: transparent; }
+.app-shell .flow-summary { padding: 12px 14px; background: #F7F8FA; border-radius: 14px; }
+.app-shell .guide { background: #fff; border-radius: 24px; padding: 26px 28px; }
+.app-shell .guide-steps li { background: #F7F8FA; border-radius: 16px; padding: 16px 18px; }
+.app-shell .demo-intro { background: #E8F0FE; border-radius: 20px; padding: 18px 22px; }
+.app-shell .demo-intro .ghost { background: #fff; color: var(--brand); }
+.app-shell .step-footer { background: #fff; border: 0; border-radius: 20px; padding: 14px 20px; bottom: 14px; }
+@media (max-width: 720px) { .app-shell .step-footer { padding: 10px; bottom: 8px; } .app-shell .card, .app-shell .stage-inner .card { padding: 20px; border-radius: 20px; } }
+.app-shell .tuning-chat { background: #F7F8FA; }
+.app-shell .tuning-panel { background: #F7F8FA; }
+.app-shell .ladder-node { background: #fff; }
+.app-shell .upload-drop { background: #F2F4F6; }
+.app-shell .ghost, .app-shell .chip { background: #F2F4F6; }
+.app-shell .field .ghost, .app-shell .field .chip, .app-shell .context-box .ghost, .app-shell details .ghost, .app-shell .criteria-box .ghost, .app-shell .flow-body .ghost { background: #fff; }
+.app-shell .chip.strong { background: var(--brand-soft); }
+.app-shell .chip.sel { background: var(--brand); }
+.app-shell textarea, .app-shell input.text, .app-shell select { background: #F2F4F6; }
+.app-shell .field textarea, .app-shell .context-box textarea, .app-shell details textarea, .app-shell .field input.text, .app-shell .context-box input.text, .app-shell .context-box select { background: #fff; }
+.app-shell .ws-head-title h1 { font-size: 28px; }
+
+/* 선택 항목(열린 상태) 안쪽: 면 위에서는 입력창과 업로드 상자를 흰색으로, 겹친 상자는 걷어냅니다 */
+.app-shell details input.text, .app-shell details select, .app-shell details textarea { background: #fff; }
+.app-shell details .context-box { background: none; padding: 0; margin-top: 18px; border-radius: 0; }
+.app-shell details .context-box details { background: #fff; }
+.app-shell details .mub, .app-shell .context-box .mub { background: #fff; }
+.app-shell details .upload-drop, .app-shell .context-box .upload-drop { background: #fff; }
+.app-shell details .ghost, .app-shell details .chip { background: #F2F4F6; }
+.app-shell details .mub .ghost, .app-shell details .upload-drop .ghost { background: #F2F4F6; }
+.app-shell .optional-fold > summary { padding: 18px 0; }
+.app-shell .optional-fold > summary .hint { display: block; margin: 2px 0 0; }
+
+/* 회색 면(펼침 영역) 위의 칩은 흰색으로 */
+.app-shell details .chip, .app-shell .field .chip, .app-shell .criteria-box .chip { background: #fff; }
+.app-shell details .chip.sel, .app-shell details .chip.strong { background: var(--brand-soft); }
+.app-shell details .chip.sel { background: var(--brand); }
+
+/* 학생 미리보기 채팅: 회색 패널 위의 말풍선·버튼은 흰색 */
+.app-shell .tuning-chat .bubble.assistant, .app-shell .tuning-chat .chip, .app-shell .tuning-chat .ghost, .app-shell .tuning-chat .tune-chips .chip { background: #fff; }
+.app-shell .tuning-chat .typing { background: #fff; }
+.app-shell .tune-status { background: #F7F8FA; }
+.app-shell .tune-status.on { background: var(--brand-soft); }
+.app-shell .tune-status.down { background: var(--skip-soft); }
+
+/* 4단계 배포 준비: 회색 면 위의 코드·문구 상자는 흰색 */
+.app-shell .field pre, .app-shell details pre { background: #fff; border-radius: 12px; padding: 14px 16px; }
+.app-shell .field .sugg-copy-text { background: #fff; }
+.app-shell .field .ghost, .app-shell .field .chip { background: #fff; }
+.app-shell .field .copyrow .ghost { background: #fff; }
+
+/* ===== 가독성 기준 맞춤: 보조 글자 대비 4.5 이상, 최소 글자 13px, 누르는 곳 36px 이상 ===== */
+.app-shell .hint, .app-shell .flow-label, .app-shell .flow-badge, .app-shell .flow-pill,
+.app-shell .foundation-tag, .app-shell .foundation-return, .app-shell .flow-audit,
+.app-shell .ws-course, .app-shell .ws-ver, .app-shell .ws-mock, .app-shell .badge,
+.app-shell .sb-badge, .app-shell .sb-item-meta, .app-shell .sb-label, .app-shell .sb-group h4,
+.app-shell .step-btn .step-txt small, .app-shell .turn-flags span, .app-shell .ladder-node .ladder-kind,
+.app-shell .qg-chip, .app-shell .qg-sum, .app-shell .qg-toggle { font-size: 13px; }
+.app-shell .flow-question { font-size: 15px; }
+.app-shell .foundation-question { font-size: 14.5px; }
+.app-shell .qg .qg-toggle { min-height: 36px; padding: 8px 12px; border-radius: 10px; }
+.app-shell .step-btn .step-txt strong { font-size: 13px; }
+.app-shell .sidebar .sb-new-btn { font-size: 15px; }
+
+/* 폰: 주 버튼은 아래 "다음" 하나만. 위쪽 새 튜터 버튼은 조용하게 */
+@media (max-width: 860px) {
+  .app-shell .sidebar .sb-new-btn { background: var(--fill); color: var(--brand); padding: 12px; }
+  .app-shell .sidebar .sb-new-btn:hover:not(:disabled) { background: #E8EBEF; }
+  .app-shell .sidebar .sb-new-btn.active { outline: 0; background: var(--brand-soft); }
+  .app-shell .sidebar { padding: 14px 16px; gap: 10px; }
+}
+
+/* 사이드바 가독성 */
+.app-shell .sidebar .sb-group h4 { color: var(--muted); font-size: 13px; font-weight: 700; }
+.app-shell .sidebar .sb-label { color: var(--muted); font-size: 13px; }
+.app-shell .sidebar .sb-label span { font-size: 13px; padding: 0 8px; }
+.app-shell .sidebar .sb-history time { color: var(--muted); font-size: 13px; }
+.app-shell .sidebar .sb-history-note { font-size: 14px; }
+.app-shell .sidebar .sb-current { font-size: 13px; color: var(--pass); }
+.app-shell .sidebar .sb-restore { font-size: 13px; padding: 5px 10px; }
+.app-shell .sidebar .sb-actions button { width: 32px; height: 32px; border-radius: 8px; }
+.app-shell .sidebar .sb-item-meta { color: var(--muted); }
+.app-shell .qg .qg-toggle { font-size: 13px; }
+
+/* 남은 작은 글자·버튼 */
+.app-shell .tune-version, .app-shell .chathead span, .app-shell .num-pill, .app-shell .mub-title span, .app-shell .mub .mub-title span { font-size: 13px; }
+.app-shell .num-pill { width: 24px; height: 24px; }
+.app-shell .guide-head .link { min-height: 36px; padding: 8px 12px; border-radius: 10px; font-size: 14px; }
+.app-shell .guide-head .link:hover { background: var(--fill); }
+.app-shell details > summary { min-height: 40px; }
+html body .app-shell .mub .mub-title span { font-size: 13px; }
+
+/* ===== 정리: 4단계 복사 줄 · 하단 바 · 사이드바 백업 ===== */
+.app-shell .warn-line { margin: 6px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--skip-soft); color: #7A4B00; font-size: 14px; font-weight: 600; }
+.app-shell .copy-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 14px 16px; border: 0; border-radius: 14px; background: #fff; color: var(--ink); font-size: 15px; font-weight: 500; text-align: left; cursor: pointer; }
+.app-shell .copy-row:hover { background: var(--brand-soft); }
+.app-shell .copy-row em { flex: none; display: inline-flex; align-items: center; gap: 5px; font-style: normal; font-size: 13px; font-weight: 700; color: var(--brand); }
+.app-shell .sugg-copy-list { gap: 8px; }
+.app-shell .card + .card { margin-top: 14px; }
+.app-shell .card pre.mt-sm { background: #F7F8FA; border-radius: 14px; padding: 16px 18px; }
+.app-shell .pdf-card { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.app-shell .pdf-card h2 { font-size: 20px; }
+.app-shell .pdf-card .hint { margin: 4px 0 0; }
+
+/* 하단 이동 바: 흰 띠 대신 버튼만 떠 있게 */
+.app-shell .step-footer { background: linear-gradient(to top, var(--bg) 62%, rgba(242, 244, 246, 0)); border: 0; border-radius: 0; padding: 26px 0 6px; margin-top: 10px; bottom: 0; }
+.app-shell .step-footer-hint { background: #fff; padding: 8px 14px; border-radius: 999px; font-size: 14px; }
+@media (max-width: 720px) { .app-shell .step-footer { padding: 20px 0 6px; } }
+
+/* 사이드바 백업: 자주 안 쓰는 기능이라 작은 글자 링크로 */
+.app-shell .sidebar .sb-backup { flex-direction: row; gap: 4px; padding-top: 6px; }
+.app-shell .sidebar .sb-backup button { flex: 1; height: 36px; background: none; color: var(--muted); font-size: 13px; font-weight: 600; border-radius: 10px; }
+.app-shell .sidebar .sb-backup button:hover:not(:disabled) { background: #ECEFF3; color: var(--ink); }
+
+/* 입력 항목: 라벨과 입력 글자를 한 단계 키워 눈에 잘 띄게 */
+.app-shell .card label:not(.chip):not(.check) { font-size: 16px; }
+.app-shell .card label:not(.chip):not(.check) .hint { font-size: 14px; font-weight: 500; }
+.app-shell .card label:not(.chip):not(.check) input.text,
+.app-shell .card label:not(.chip):not(.check) textarea,
+.app-shell .card label:not(.chip):not(.check) select { font-size: 16px; }
+.app-shell .card details > summary { font-size: 16px; }
+
+/* 읽는 글자 키우기: 설명·힌트 14px, 보조 글자 13px 이상 (그림 속 화면 글자는 제외) */
+.app-shell .card .hint,
+.app-shell .guide-steps li p,
+.app-shell .flow-label,
+.app-shell .foundation-tag,
+.app-shell .foundation-return { font-size: 14px; }
+.app-shell .stage-nav .long-label,
+.app-shell nav[aria-label="튜터 제작 5단계"] .long-label { font-size: 14px; }
+
+/* 4단계: SNOWCHAT 안내 그림 설명과 자동 검증 패널 (styled-jsx보다 앞서도록 선택자를 길게) */
+html body .app-shell .svg-toggle { font-size: 13px; }
+html body .app-shell .svg-card-head { font-size: 14px; }
+html body .app-shell .svg-point { font-size: 13.5px; }
+html body .app-shell .svg-tip { font-size: 13px; }
+html body .app-shell .sv-tag { font-size: 13px; }
+html body .app-shell .sv-desc,
+html body .app-shell .sv-probe-notes,
+html body .app-shell .sv-probe-ms,
+html body .app-shell .sv-probe-body p,
+html body .app-shell .sv-tip,
+html body .app-shell .sv-guide.sv-guide ul,
+html body .app-shell .sv-guide.sv-guide code { font-size: 13px; }
+html body .app-shell .sv-guide.sv-guide summary { font-size: 14px; }
+
+/* 자동 점검 막대와 정답 확인 줄: 막대 크기에 맞게 글자를 키움 */
+html body .app-shell .qg { font-size: 15px; }
+html body .app-shell .qg .qg-bar { padding: 6px 12px 6px 20px; min-height: 0; }
+html body .app-shell .qg .qg-title { font-size: 16px; gap: 8px; }
+html body .app-shell .qg .qg-title svg { width: 18px; height: 18px; }
+html body .app-shell .qg .qg-toggle { font-size: 14px; }
+html body .app-shell .qg .qg-chip { font-size: 13px; padding: 2px 10px; }
+html body .app-shell .qg .qg-sum,
+html body .app-shell .qg .qg-checks li { font-size: 14px; }
+html body .app-shell .qg .qg-issues { font-size: 13px; }
+.app-shell .card p.ok, .app-shell .card p.status { font-size: 15px; padding: 14px 20px; }
+
+/* 버튼·막대 크기 균형: 박스에 비해 글자가 작아 보이지 않게 */
+.app-shell button.ghost { font-size: 15px; padding: 9px 16px; }
+.app-shell button.primary { padding: 12px 22px; }
+html body .app-shell .qg { padding: 4px 8px; }
+html body .app-shell .qg .qg-bar { padding: 8px 8px 8px 16px; }
+.app-shell .ws-course, .app-shell .ws-mock { font-size: 14px; }
+
+/* 글자 위계 통일: 큰 제목 24 / 소제목·접는 제목 16 / 설명 14 */
+.app-shell .publish-head { margin-bottom: 10px; }
+.app-shell .publish-head b,
+.app-shell .upload-drop b,
+.app-shell .context-box > summary strong,
+.app-shell .context-box strong.ico-inline,
+.app-shell .flow-title { font-size: 16px; font-weight: 700; }
+html body .app-shell .context-box strong { font-size: 16px; }
+html body .app-shell .sv-guide.sv-guide summary { font-size: 16px; font-weight: 700; }
+.app-shell .pdf-card h2 { font-size: 24px; }
+
+/* 4단계 입력 블록: 제목 - 설명 - 박스 간격과 박스 안 글자 시작 위치(16px) 맞춤 */
+.app-shell .field .hint { margin: 0 0 12px; }
+.app-shell .field .publish-head + .hint { margin-top: 0; }
+.app-shell .field .warn-line { margin: 0 0 12px; padding: 12px 16px; }
+.app-shell .field .copyrow { margin-top: 0; }
+.app-shell .field .sugg-copy-list { margin-top: 0; }
+
+/* 자동 검증 패널: 카드 제목과 중복되는 제목·바깥 테두리 상자 제거 */
+html body .app-shell .sv { border: 0; padding: 0; background: transparent; font-size: 14px; }
+html body .app-shell .sv .sv-title { display: none; }
+html body .app-shell .sv .sv-head { justify-content: flex-start; margin-bottom: 6px; }
+html body .app-shell .sv .sv-desc { margin: 0 0 12px; }
+
+/* 두 칸 입력: 라벨이 두 줄로 꺾여도 입력칸 높이를 맞춤 */
+.app-shell .form-grid-2 { align-items: end; }
+
+/* 체험 모드는 화면 위쪽 배지에 이미 있으니 채팅 창 머리의 중복 표시는 숨김 */
+.app-shell .chat-mode.is-mock { display: none; }
+
+/* 자동 검증 패널 정리: 중복 알약 제거, 설명·접는 목록 글자 위계 통일 */
+html body .app-shell .sv .sv-head { display: none; }
+html body .app-shell .sv .sv-desc { font-size: 14px; line-height: 1.55; margin: 0 0 14px; }
+html body .app-shell .sv .sv-form input { font-size: 15px; }
+html body .app-shell .sv-guide.sv-guide { margin-top: 14px; border-top: 0; padding-top: 0; }
+html body .app-shell .sv-guide.sv-guide summary { color: var(--ink); font-size: 16px; font-weight: 700; }
+html body .app-shell .sv-guide.sv-guide ul { font-size: 14px; line-height: 1.65; gap: 8px; padding-left: 20px; }
+html body .app-shell .sv-guide.sv-guide code { font-family: inherit; font-size: inherit; font-weight: 700; background: none; padding: 0; border-radius: 0; }
+
+/* 5단계 피드백 화면 정리 */
+html body .app-shell #report h3 { font-size: 18px; margin: 28px 0 4px; }
+html body .app-shell #report h3 + .hint { margin: 0 0 4px; }
+html body .app-shell #report .cr-card { padding: 18px 22px; }
+html body .app-shell #report .cr-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+html body .app-shell #report .cr-name { font-size: 16px; font-weight: 700; }
+html body .app-shell #report .cr-rate { font-size: 14px; font-weight: 700; color: #B42318; white-space: nowrap; }
+html body .app-shell #report .cr-meta { margin: 4px 0 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
+html body .app-shell #report .cr-q { margin-top: 12px; padding: 12px 16px; background: #fff; border-radius: 12px; }
+html body .app-shell #report .cr-q span { display: block; font-size: 14px; font-weight: 700; color: var(--brand); }
+html body .app-shell #report .cr-q p { margin: 4px 0 0; font-size: 15px; line-height: 1.6; }
+html body .app-shell #report .cr-q + .cr-meta { margin-top: 12px; }
+html body .app-shell #report .pdf-callout .qs { padding-left: 20px; font-size: 15px; line-height: 1.7; margin-top: 4px; }
+html body .app-shell #report .pdf-callout .qs b { color: var(--ink); font-size: inherit; margin: 0; }
+html body .app-shell #report .pdf-callout > b { font-size: 16px; }
+html body .app-shell #report .pdf-callout > .hint { margin: 4px 0 10px; }
+html body .app-shell #report .seg { display: flex; height: 10px; margin-top: 12px; border-radius: 5px; overflow: hidden; background: #E5E8EB; gap: 2px; }
+html body .app-shell #report .seg i { display: block; height: 100%; }
+html body .app-shell #report .seg .clean, html body .app-shell #report .cr-legend em.clean { background: #1E7B4F; }
+html body .app-shell #report .seg .helped, html body .app-shell #report .cr-legend em.helped { background: #F2B134; }
+html body .app-shell #report .seg .failed, html body .app-shell #report .cr-legend em.failed { background: #D92D20; }
+html body .app-shell #report .cr-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; }
+html body .app-shell #report .cr-legend span { display: inline-flex; align-items: center; gap: 6px; }
+html body .app-shell #report .cr-legend em { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+html body .app-shell #report textarea { margin-top: 4px; }
+html body .app-shell #report .row.gap.mt-sm { margin-top: 12px; }
+html body .app-shell #report .note { margin-top: 20px; font-size: 14px; line-height: 1.6; }

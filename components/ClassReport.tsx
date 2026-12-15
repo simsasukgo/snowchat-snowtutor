@@ -3,7 +3,7 @@
 // 수업 뒤 이해도 보고서: 학생이 낸 풀이 기록을 붙여 넣으면 개념별 막힘 비율을 코드로 셉니다.
 // 붙여 넣은 내용은 이 화면에서만 계산하고 저장하거나 모델에 보내지 않습니다.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, ArrowRight, Check, ClipboardList, Copy, Download, FileDown, FileUp, Info, RotateCcw, ShieldAlert, ShieldCheck, Upload, Users } from "lucide-react";
+import { AlertCircle, ArrowRight, ClipboardList, Download, FileDown, FileUp, Info, RotateCcw, ShieldAlert, ShieldCheck, Upload, Users } from "lucide-react";
 import type { Material } from "@/lib/types";
 import { buildReteachWorksheetHtml, downloadText, openPrintHtml } from "@/lib/v6-export";
 import {
@@ -55,7 +55,6 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
   const [importNote, setImportNote] = useState("");
   const [importing, setImporting] = useState(false);
   const [dragOver, setDragOver] = useState(false);
-  const [copied, setCopied] = useState(false);
   const records = useMemo(() => parseRecords(text), [text]);
   const report = useMemo(() => buildReport(records, steps), [records, steps]);
   const audit = useMemo(() => auditStudentRecords(records, steps), [records, steps]);
@@ -86,16 +85,6 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
   const printWorksheet = () => {
     const ok = openPrintHtml(buildReteachWorksheetHtml({ title, courseName, report, steps, source }));
     setPrintNote(ok ? "인쇄 창에서 대상을 ‘PDF로 저장’으로 고르면 복습지가 저장됩니다." : "인쇄 창을 열지 못했어요. 팝업 차단을 확인해 주세요.");
-  };
-
-  const copyReport = async () => {
-    try {
-      await navigator.clipboard.writeText(reportMarkdown(title, report, steps, source));
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setPrintNote("복사하지 못했어요. ‘보고서 내려받기’를 써 주세요.");
-    }
   };
 
   const addFiles = async (files: FileList | null) => {
@@ -165,7 +154,6 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
   return (
     <section className="card mt" id="report">
       <style>{REPORT_CSS}</style>
-      <p className="who">교수자 · 학급 분석</p>
       <h2>학생들이 어디서 막혔는지 보기</h2>
       <p className="hint cr-line">
         <ClipboardList size={14} {...ICON} />
@@ -234,7 +222,7 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
         )}
         <button type="button" className="chip strong" disabled={!steps.length || (!!text && !demoMode)} onClick={() => { setImportNote(""); loadSample(); }}>
           <Users size={14} {...ICON} />
-          가상 학급 {SAMPLE_COUNT}명 예시 체험
+          가상 학급 {SAMPLE_COUNT}명으로 체험
         </button>
         {text && (
           <button
@@ -301,11 +289,19 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
           </p>
           {report.reteach.length ? (
             report.reteach.map((s) => (
-              <div key={s.step} className="field">
-                <b>{s.concept}</b> — 답한 {s.attempted}명 중 {s.helped + s.failed}명이 막혔어요 ({percent(s.struggleRate)})
-                <p className="hint">도움받고 통과 {s.helped}명 · 미통과 {s.failed}명</p>
-                <p><b>다음 수업 5분 질문</b> · {reviewPrompt(s, steps[s.step - 1]).question}</p>
-                {s.wrongAnswers.length > 0 && <p className="hint">나온 오답: {s.wrongAnswers.map((w) => `${w.answer} (${w.count}명)`).join(", ")}</p>}
+              <div key={s.step} className="field cr-card">
+                <div className="cr-card-head">
+                  <b className="cr-name">{s.concept}</b>
+                  <span className="cr-rate">막힘 {percent(s.struggleRate)}</span>
+                </div>
+                <p className="cr-meta">
+                  답한 {s.attempted}명 중 {s.helped + s.failed}명이 막혔어요 · 도움받고 통과 {s.helped}명 · 미통과 {s.failed}명
+                </p>
+                <div className="cr-q">
+                  <span>다음 수업 5분 질문</span>
+                  <p>{reviewPrompt(s, steps[s.step - 1]).question}</p>
+                </div>
+                {s.wrongAnswers.length > 0 && <p className="cr-meta">나온 오답: {s.wrongAnswers.map((w) => `${w.answer} (${w.count}명)`).join(", ")}</p>}
               </div>
             ))
           ) : (
@@ -323,7 +319,7 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
               <ul className="qs">
                 {targets.map((s) => (
                   <li key={s.step}>
-                    {s.step}. {s.concept} · 막힘 {percent(s.struggleRate)} (답한 {s.attempted}명 중 {s.helped + s.failed}명)
+                    <b>{s.concept}</b> · 막힘 {percent(s.struggleRate)} (답한 {s.attempted}명 중 {s.helped + s.failed}명)
                   </li>
                 ))}
               </ul>
@@ -351,28 +347,34 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
 
           <h3 className="mt">단계별 막힘 비율</h3>
           {report.steps.map((s) => (
-            <div key={s.step} className="field">
-              <div className="row between">
-                <b>{s.step}. {s.concept}</b>
-                <span>{s.attempted ? percent(s.struggleRate) : "-"}</span>
+            <div key={s.step} className="field cr-card">
+              <div className="cr-card-head">
+                <b className="cr-name">{s.step}. {s.concept}</b>
+                <span className="cr-rate">{s.attempted ? `막힘 ${percent(s.struggleRate)}` : "-"}</span>
               </div>
-              <div className="bar" aria-hidden="true"><i style={{ width: percent(1 - s.struggleRate) }} /></div>
-              <p className="hint">
-                도움 없이 통과 {s.clean} · 도움받고 통과 {s.helped} · 미통과 {s.failed}
-                {s.skipped > 0 && ` · 건너뜀 ${s.skipped}`}
-                {s.notReached > 0 && ` · 미도달 ${s.notReached}`}
+              <div className="seg" aria-hidden="true">
+                {s.attempted > 0 && (
+                  <>
+                    <i className="clean" style={{ width: percent(s.clean / s.attempted) }} />
+                    <i className="helped" style={{ width: percent(s.helped / s.attempted) }} />
+                    <i className="failed" style={{ width: percent(s.failed / s.attempted) }} />
+                  </>
+                )}
+              </div>
+              <p className="cr-meta cr-legend">
+                <span><em className="clean" />도움 없이 통과 {s.clean}</span>
+                <span><em className="helped" />도움받고 통과 {s.helped}</span>
+                <span><em className="failed" />미통과 {s.failed}</span>
+                {s.skipped > 0 && <span>건너뜀 {s.skipped}</span>}
+                {s.notReached > 0 && <span>미도달 {s.notReached}</span>}
               </p>
             </div>
           ))}
-          <p className="note">막대의 분홍 부분이 막힌 비율이에요. 막힘은 힌트나 기초 질문을 썼거나 통과하지 못한 경우예요. 풀이 기록은 튜터가 적은 것이라 채점 자료로 쓰지 않습니다.</p>
+          <p className="note">막힘은 힌트나 기초 질문을 쓰고 통과했거나(노랑) 통과하지 못한(빨강) 경우예요. 풀이 기록은 튜터가 적은 것이라 채점 자료로 쓰지 않습니다.</p>
           <div className="row end gap">
-            <button type="button" className="ghost" onClick={copyReport}>
-              {copied ? <Check size={14} {...ICON} /> : <Copy size={14} {...ICON} />}
-              {copied ? "복사됨" : "보고서 복사"}
-            </button>
             <button type="button" className="ghost" onClick={() => downloadText(`${title}-이해도-보고서.md`, reportMarkdown(title, report, steps, source))}>
               <Download size={14} {...ICON} />
-              보고서 내려받기 (.md)
+              보고서 내려받기
             </button>
           </div>
         </>

@@ -182,10 +182,10 @@ export default function MaterialUploadBox({ materials, onChange, sampleHint = ""
 
       <style jsx>{`
         .mub {
-          border: 1px solid var(--line);
-          border-radius: 10px;
-          padding: 10px 12px;
-          background: #fff;
+          border: 0;
+          border-radius: 14px;
+          padding: 12px 14px;
+          background: var(--fill);
         }
         .mub-top {
           display: flex;
