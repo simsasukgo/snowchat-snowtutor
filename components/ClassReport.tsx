@@ -3,7 +3,7 @@
 // 수업 뒤 이해도 보고서: 학생이 낸 풀이 기록을 붙여 넣으면 개념별 막힘 비율을 코드로 셉니다.
 // 붙여 넣은 내용은 이 화면에서만 계산하고 저장하거나 모델에 보내지 않습니다.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, ArrowRight, Check, ClipboardList, Copy, Download, FileDown, FileUp, Info, RotateCcw, Users } from "lucide-react";
+import { AlertCircle, ArrowRight, ClipboardList, Download, FileDown, FileUp, Info, RotateCcw, Users } from "lucide-react";
 import { buildReteachWorksheetHtml, downloadText, openPrintHtml } from "@/lib/v6-export";
 import {
   RETEACH_THRESHOLD,
@@ -41,7 +41,6 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
   const [demoMode, setDemoMode] = useState<false | "class" | "preview">(false);
   const source = demoMode === "class" ? `시연용 가상 학급 ${SAMPLE_COUNT}명` : demoMode === "preview" ? "학생 미리보기 1건" : "";
   const [printNote, setPrintNote] = useState("");
-  const [copied, setCopied] = useState(false);
   const report = useMemo(() => buildReport(parseRecords(text), steps), [text, steps]);
   const hasReport = report.students > 0;
   const onReportReadyRef = useRef(onReportReady);
@@ -72,16 +71,6 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
     setPrintNote(ok ? "인쇄 창에서 대상을 ‘PDF로 저장’으로 고르면 복습지가 저장됩니다." : "인쇄 창을 열지 못했어요. 팝업 차단을 확인해 주세요.");
   };
 
-  const copyReport = async () => {
-    try {
-      await navigator.clipboard.writeText(reportMarkdown(title, report, steps, source));
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setPrintNote("복사하지 못했어요. ‘보고서 내려받기’를 써 주세요.");
-    }
-  };
-
   const addFiles = async (files: FileList | null) => {
     if (!files?.length) return;
     // 시연 기록 위에 실제 파일을 섞지 않도록 예시는 비우고 실제 집계로 전환합니다.
@@ -95,7 +84,6 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
   return (
     <section className="card mt" id="report">
       <style>{REPORT_CSS}</style>
-      <p className="who">교수자 · 학급 분석</p>
       <h2>학생들이 어디서 막혔는지 보기</h2>
       <p className="hint cr-line">
         <ClipboardList size={14} {...ICON} />
@@ -134,7 +122,7 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
         )}
         <button type="button" className="chip strong" disabled={!steps.length || (!!text && !demoMode)} onClick={loadSample}>
           <Users size={14} {...ICON} />
-          가상 학급 {SAMPLE_COUNT}명 예시 체험
+          가상 학급 {SAMPLE_COUNT}명으로 체험
         </button>
         {text && (
           <button
@@ -230,13 +218,9 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
           ))}
           <p className="note">막대의 분홍 부분이 막힌 비율이에요. 막힘은 힌트나 기초 질문을 썼거나 통과하지 못한 경우예요. 풀이 기록은 튜터가 적은 것이라 채점 자료로 쓰지 않습니다.</p>
           <div className="row end gap">
-            <button type="button" className="ghost" onClick={copyReport}>
-              {copied ? <Check size={14} {...ICON} /> : <Copy size={14} {...ICON} />}
-              {copied ? "복사됨" : "보고서 복사"}
-            </button>
             <button type="button" className="ghost" onClick={() => downloadText(`${title}-이해도-보고서.md`, reportMarkdown(title, report, steps, source))}>
               <Download size={14} {...ICON} />
-              보고서 내려받기 (.md)
+              보고서 내려받기
             </button>
           </div>
         </>

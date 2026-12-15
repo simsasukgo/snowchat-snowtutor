@@ -58,17 +58,16 @@ export default function QualityGateBadge({ report }: QualityGateBadgeProps) {
       <style jsx>{`
         .qg {
           margin-top: 10px;
-          border: 1px solid var(--line);
-          border-radius: 10px;
+          border: 0;
+          border-radius: 14px;
+          background: var(--fill);
           font-size: 13px;
           overflow: hidden;
         }
         .qg.ok {
-          border-color: #cfe6d9;
           background: var(--pass-soft);
         }
         .qg.warn {
-          border-color: #f2d48a;
           background: #fff6e3;
         }
         .qg-bar {
@@ -131,9 +130,9 @@ export default function QualityGateBadge({ report }: QualityGateBadgeProps) {
           color: var(--ink);
         }
         .qg-detail {
-          border-top: 1px solid var(--line);
-          background: #fff;
-          padding: 10px 12px;
+          border-top: 0;
+          background: transparent;
+          padding: 2px 14px 14px;
         }
         .qg-sum {
           margin: 0 0 8px;
@@ -152,22 +151,21 @@ export default function QualityGateBadge({ report }: QualityGateBadgeProps) {
           display: grid;
           gap: 2px;
           padding: 6px 10px;
-          border-radius: 8px;
-          border: 1px solid var(--line);
+          border-radius: 10px;
+          border: 0;
+          background: #fff;
           font-size: 12.5px;
         }
         .qg-checks li.pass {
-          background: var(--pass-soft);
-          border-color: #cfe6d9;
+          background: #fff;
           color: var(--pass);
         }
         .qg-checks li.fail {
           background: #fdecea;
-          border-color: #f0b8b3;
           color: #b3261e;
         }
         .qg-checks li.skip {
-          background: #f4f5f8;
+          background: rgba(255, 255, 255, 0.6);
           color: var(--muted);
         }
         .qg-check-label {

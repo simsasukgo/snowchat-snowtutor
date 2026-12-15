@@ -83,7 +83,7 @@ test("학생 미리보기는 이후 질문과 교수자 편집 도구를 기본�
     chat: [{ role: "assistant", content: ask(plan, ["시작"]) }],
     onClearChat() {}, async onSendMessage() {}, async onTuneReply() {},
   }));
-  assert.match(html, /모의 체험/);
+  assert.match(html, /체험 모드/);
   assert.match(html, /교수자 도구 열기/);
   assert.ok(html.includes(plan.steps[0].question));
   assert.ok(!html.includes(plan.steps[2].question));

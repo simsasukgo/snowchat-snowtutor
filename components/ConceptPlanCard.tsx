@@ -26,12 +26,6 @@ export type ConceptPlanCardProps = {
   onOpenExport: () => void;
 };
 
-const QUICK_REVISE = [
-  "첫 번째 선수 개념 질문을 더 쉽게 바꿔 줘",
-  "모르면 내려가는 기초 질문을 더 친절하게 해 줘",
-  "힌트가 답을 바로 알려 주지 않게 줄여 줘",
-];
-
 const cloneSteps = (steps: PlanStep[]) => steps.map((s) => ({ ...s, foundation: s.foundation ? { ...s.foundation } : undefined }));
 const renumberSteps = (steps: PlanStep[]) => steps.map((s, i) => ({ ...s, id: i + 1 }));
 
@@ -151,10 +145,7 @@ export default function ConceptPlanCard({
     <section className="card" id="plan">
       <style>{FLOW_CSS}</style>
       <div className="row between">
-        <div>
-          <p className="who">교수님이 확인할 것 · {version}</p>
-          <h2>이 과제를 풀려면 먼저 알아야 할 개념</h2>
-        </div>
+        <h2>이 과제를 풀려면 먼저 알아야 할 개념</h2>
         <div className="row gap">
           {criterionDraft ? null : !editing ? (
             <>
@@ -178,7 +169,6 @@ export default function ConceptPlanCard({
 
       <p className="hint mt-sm">
         학생은 아래 개념을 위에서부터 하나씩 확인받은 뒤 과제를 풀어요. 막히면 더 쉬운 질문으로 내려갑니다.
-        {built.mock && " (모의 응답)"}
       </p>
 
       {scope?.trim() && <p className="hint">반영한 수업 범위: {scope}</p>}
@@ -196,7 +186,7 @@ export default function ConceptPlanCard({
               </button>
             )}
           </div>
-          <p className="hint">개념별 목표에서 만든 제안입니다. 교수자 설계서에만 담기며 힌트 사용 횟수로 점수를 매기지 않습니다.</p>
+          <p className="hint">교수자 설계서에만 담겨요. 힌트 사용 횟수는 점수에 반영하지 않아요.</p>
           <ol>
             {(criterionDraft ?? criteria).map((row, index) => {
               const step = plan.steps[index];
@@ -235,20 +225,9 @@ export default function ConceptPlanCard({
 
       {!editing ? (
         <div className="flow-wrap">
-          <div className="flow-summary" aria-label="학습 흐름 요약">
-            <span className="flow-pill">선수 개념 {concepts.length}개</span>
-            <ChevronRight className="flow-arrow" size={13} strokeWidth={1.85} aria-hidden="true" />
-            {branchCount > 0 && (
-              <>
-                <span className="flow-pill is-branch">막히면 기초 질문 분기 {branchCount}곳</span>
-                <ChevronRight className="flow-arrow" size={13} strokeWidth={1.85} aria-hidden="true" />
-              </>
-            )}
-            <span className="flow-pill is-task">
-              <Flag size={12} strokeWidth={1.85} aria-hidden="true" />
-              최종 과제
-            </span>
-            {audit?.checked && (
+          {audit?.checked && (
+          <div className="flow-summary" aria-label="강의자료 근거 점검">
+            {(
               <span className="flow-audit">
                 <span className="flow-pill is-source">
                   슬라이드 근거 {audit.groundedCount}/{audit.totalConceptSteps}
@@ -265,7 +244,15 @@ export default function ConceptPlanCard({
               </span>
             )}
           </div>
+          )}
 
+          <details className="flow-fold">
+          <summary>
+            학생에게 하는 질문 보기{" "}
+            <span className="hint">
+              선수 개념 {concepts.length}개{branchCount > 0 ? ` · 막히면 기초 질문 ${branchCount}곳` : ""} · 최종 과제
+            </span>
+          </summary>
           <ol className="flow-ladder">
             {concepts.map((s, i) => {
               const hasBranch = !!s.foundation?.question;
@@ -278,7 +265,7 @@ export default function ConceptPlanCard({
                     <div className="flow-head">
                       <p className="flow-title">{s.concept || s.goal || `${s.id}단계`}</p>
                       <span className="flow-badge">선수 개념 {i + 1}</span>
-                      {hasBranch && <span className="flow-badge is-branch">기초 분기 대비</span>}
+                      {hasBranch && <span className="flow-badge is-branch">기초 질문 있음</span>}
                       <SourceBadge step={s} isTask={false} />
                     </div>
                     <p className="flow-label">학생에게 먼저 묻는 질문</p>
@@ -318,6 +305,7 @@ export default function ConceptPlanCard({
               </li>
             ))}
           </ol>
+          </details>
         </div>
       ) : (
         <div className="mt">
@@ -441,8 +429,8 @@ export default function ConceptPlanCard({
           정답 {check.final_answer} ·{" "}
           {check.status === "ok"
             ? check.given_answer
-              ? "교수님 정답과 일치"
-              : "튜터랩이 두 번 계산해 확인"
+              ? "교수자 정답과 일치"
+              : "SNOWTUTOR가 두 번 계산해 확인"
             : check.note}
         </p>
       )}
@@ -462,13 +450,6 @@ export default function ConceptPlanCard({
               ))}
             </ul>
           )}
-          <div className="row gap">
-            {QUICK_REVISE.map((ex) => (
-              <button key={ex} type="button" className="chip" onClick={() => setReviseInput(ex)}>
-                {ex}
-              </button>
-            ))}
-          </div>
           <div className="row gap mt-sm" style={{ alignItems: "flex-end" }}>
             <textarea
               rows={2}
