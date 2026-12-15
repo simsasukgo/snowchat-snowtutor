@@ -117,6 +117,8 @@ function intentFrom(text) {
 
 function answerIn(text) {
   const t = String(text);
+  const array = t.match(/(?:정답|답)\s*(?:은|는|:)?\s*(\[\s*-?\d+(?:\s*,\s*-?\d+)*\s*\])/);
+  if (array) return array[1];
   const seq = t.match(/\d+\s*(?:→|->)\s*\d+(?:\s*(?:→|->)\s*\d+)*/);
   if (seq) return seq[0].replace(/\s*->\s*/g, ' → ');
   // "정답 16 56 23", "답 3개", "답 1/6" 처럼 숫자가 이어지면 모두 가져온다

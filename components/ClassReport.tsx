@@ -13,6 +13,7 @@ import {
   parseRecords,
   percent,
   reportMarkdown,
+  reviewPrompt,
   type StepStat,
 } from "@/lib/report";
 import type { PlanStep } from "@/lib/v6-types";
@@ -23,6 +24,7 @@ const PLACEHOLDER = `학생들이 낸 풀이 기록 표를 이어서 붙여 넣�
 | 2 | 5 → 6 | 통과 | 1 |`;
 
 export type ClassReportProps = {
+  previewRecord?: string;
   title: string;
   courseName?: string;
   steps: PlanStep[];
@@ -33,9 +35,10 @@ export type ClassReportProps = {
 const SAMPLE_COUNT = 20;
 const ICON = { strokeWidth: 1.85, "aria-hidden": true } as const;
 
-export default function ClassReport({ title, courseName, steps, busy, onCreateFollowupTutor }: ClassReportProps) {
+export default function ClassReport({ title, courseName, steps, busy, onCreateFollowupTutor, previewRecord }: ClassReportProps) {
   const [text, setText] = useState("");
-  const [demoMode, setDemoMode] = useState(false);
+  const [demoMode, setDemoMode] = useState<false | "class" | "preview">(false);
+  const source = demoMode === "class" ? `시연용 가상 학급 ${SAMPLE_COUNT}명` : demoMode === "preview" ? "학생 미리보기 1건" : "";
   const [printNote, setPrintNote] = useState("");
   const [copied, setCopied] = useState(false);
   const report = useMemo(() => buildReport(parseRecords(text), steps), [text, steps]);
@@ -53,18 +56,18 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
 
   const loadSample = () => {
     setText(generateSampleClassRecords(steps, SAMPLE_COUNT));
-    setDemoMode(true);
+    setDemoMode("class");
     setPrintNote("");
   };
 
   const printWorksheet = () => {
-    const ok = openPrintHtml(buildReteachWorksheetHtml({ title, courseName, report, steps }));
+    const ok = openPrintHtml(buildReteachWorksheetHtml({ title, courseName, report, steps, source }));
     setPrintNote(ok ? "인쇄 창에서 대상을 ‘PDF로 저장’으로 고르면 복습지가 저장됩니다." : "인쇄 창을 열지 못했어요. 팝업 차단을 확인해 주세요.");
   };
 
   const copyReport = async () => {
     try {
-      await navigator.clipboard.writeText(reportMarkdown(title, report));
+      await navigator.clipboard.writeText(reportMarkdown(title, report, steps, source));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -85,7 +88,7 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
   return (
     <section className="card mt" id="report">
       <style>{REPORT_CSS}</style>
-      <p className="who">수업 뒤에 할 일</p>
+      <p className="who">교수자 · 학급 분석</p>
       <h2>학생들이 어디서 막혔는지 보기</h2>
       <p className="hint cr-line">
         <ClipboardList size={14} {...ICON} />
@@ -97,7 +100,7 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
         <p className="banner cr-line" role="status">
           <Info size={14} {...ICON} />
           <span>
-          시연용 가상 학급 {SAMPLE_COUNT}명 풀이 기록입니다(실제 학생 데이터 아님). 직접 붙여 넣거나 파일을 올리면 실제 집계로 전환됩니다.
+          {source}의 풀이 기록입니다. 실제 학생 데이터가 아닙니다.
           </span>
         </p>
       )}
@@ -117,7 +120,12 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
           파일 여러 개 넣기 (.txt .md)
           <input type="file" accept=".txt,.md,text/plain,text/markdown" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
         </label>
-        <button type="button" className="chip strong" disabled={!steps.length} onClick={loadSample}>
+        {previewRecord && (!text || demoMode) && (
+          <button type="button" className="chip" onClick={() => { setText(previewRecord); setDemoMode("preview"); setPrintNote(""); }}>
+            <ClipboardList size={14} {...ICON} /> 체험 기록 1건 불러오기
+          </button>
+        )}
+        <button type="button" className="chip strong" disabled={!steps.length || (!!text && !demoMode)} onClick={loadSample}>
           <Users size={14} {...ICON} />
           가상 학급 {SAMPLE_COUNT}명 예시 체험
         </button>
@@ -137,6 +145,7 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
         )}
       </div>
 
+      {!!text && !demoMode && <p className="hint mt-sm">예시로 바꾸려면 입력한 기록을 먼저 지워 주세요.</p>}
       {text.trim() && !report.students && <p className="hint mt cr-line"><AlertCircle size={14} {...ICON} /><span>풀이 기록 표를 찾지 못했어요. 단계·답·판정 칸이 있는 표를 붙여 넣어 주세요.</span></p>}
 
       {report.students > 0 && (
@@ -151,7 +160,8 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
             report.reteach.map((s) => (
               <div key={s.step} className="field">
                 <b>{s.concept}</b> — 답한 {s.attempted}명 중 {s.helped + s.failed}명이 막혔어요 ({percent(s.struggleRate)})
-                <p>수업 끝 5분 확인 질문: {s.question}</p>
+                <p className="hint">도움받고 통과 {s.helped}명 · 미통과 {s.failed}명</p>
+                <p><b>다음 수업 5분 질문</b> · {reviewPrompt(s, steps[s.step - 1]).question}</p>
                 {s.wrongAnswers.length > 0 && <p className="hint">나온 오답: {s.wrongAnswers.map((w) => `${w.answer} (${w.count}명)`).join(", ")}</p>}
               </div>
             ))
@@ -217,7 +227,7 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
               {copied ? <Check size={14} {...ICON} /> : <Copy size={14} {...ICON} />}
               {copied ? "복사됨" : "보고서 복사"}
             </button>
-            <button type="button" className="ghost" onClick={() => downloadText(`${title}-이해도-보고서.md`, reportMarkdown(title, report))}>
+            <button type="button" className="ghost" onClick={() => downloadText(`${title}-이해도-보고서.md`, reportMarkdown(title, report, steps, source))}>
               <Download size={14} {...ICON} />
               보고서 내려받기 (.md)
             </button>

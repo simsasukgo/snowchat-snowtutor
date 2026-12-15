@@ -11,6 +11,7 @@ export type TunedMsg = Msg & {
 };
 
 export type StudentTutorTuningProps = {
+  problem: string;
   title: string;
   version: string;
   built: Built;
@@ -160,6 +161,7 @@ function turnInfos(steps: PlanStep[], chat: TunedMsg[]): Record<number, TurnInfo
 }
 
 export default function StudentTutorTuning({
+  problem,
   title,
   version,
   built,
@@ -170,6 +172,7 @@ export default function StudentTutorTuning({
   onSendMessage,
   onTuneReply,
 }: StudentTutorTuningProps) {
+  const [showTools, setShowTools] = useState(false);
   const [input, setInput] = useState("");
   const [tuneAt, setTuneAt] = useState<number | null>(null);
   const [chips, setChips] = useState<string[]>([]);
@@ -243,13 +246,23 @@ export default function StudentTutorTuning({
   return (
     <section className="card mt" id="try">
       <style>{TUNING_CSS}</style>
-      <p className="who">학생이 보는 화면 · 대화형 튜닝</p>
-      <h2>학생 입장에서 써 보고 바로 다듬기</h2>
+      <div className="row between gap">
+        <div>
+          <p className="who">{showTools ? "교수자 · 답변 검토" : "학생 화면 미리보기"}</p>
+          <h2>{showTools ? "전체 질문과 답변 다듬기" : "학생의 입장에서 풀어 보세요"}</h2>
+        </div>
+        <button className="ghost icon-btn" type="button" aria-expanded={showTools} disabled={locked}
+          onClick={() => setShowTools(!showTools)}>
+          <SlidersHorizontal size={15} /> {showTools ? "교수자 도구 닫기" : "교수자 도구 열기"}
+        </button>
+      </div>
       <p className="hint">
-        &ldquo;그냥 답 알려 주세요&rdquo;나 틀린 답을 넣어 보세요. 마음에 들지 않는 답변은 말풍선 아래 <b>이 답변 다듬기</b>로 바로 고칠 수 있습니다.
+        {showTools
+          ? "전체 단계는 교수자만 확인합니다. 답변 아래에서 보완할 내용을 적어 주세요."
+          : "실제 학생은 공유받은 SNOWCHAT에서 풉니다. 여기서는 정답을 요구하거나 일부러 틀려 보세요."}
       </p>
 
-      <div className={`tune-status ${currentId === null ? "idle" : inFoundation ? "down" : "on"}`} role="status" aria-live="polite">
+      {showTools && <div className={`tune-status ${currentId === null ? "idle" : inFoundation ? "down" : "on"}`} role="status" aria-live="polite">
         <span className="tune-status-badge">
           {currentId !== null && inFoundation && <CornerDownRight size={13} strokeWidth={1.85} aria-hidden="true" />}
           {currentId === null
@@ -267,22 +280,26 @@ export default function StudentTutorTuning({
                 ? "기초 질문을 마치고 본 개념으로 돌아왔습니다."
                 : stepName(currentId)}
         </span>
-      </div>
+      </div>}
 
-      <div className="tuning-layout">
+      <div className={`tuning-layout${showTools ? "" : " student-only"}`}>
         <div className="tuning-chat">
           <div className="chathead">
             <div className="row gap">
               <b>{title} 튜터</b>
               <span className="tune-version">{version}</span>
             </div>
-            <span>SNOWCHAT API로 실행</span>
+            <span>{built.mock ? "모의 체험 · 예시 응답" : "SNOWCHAT API로 실행"}</span>
           </div>
 
-          <div className="msgs">
+          <details className="preview-problem" open={!chat.length}>
+            <summary>과제 문항</summary>
+            <p>{problem}</p>
+          </details>
+          <div className="msgs" role="log" aria-label="학생과 튜터의 대화">
             {!chat.length && (
               <div className="empty">
-                <p><b>{title}</b></p>
+                <p><b>어떻게 시작할까요?</b></p>
                 <div className="sugg">
                   {built.suggested.map((s) => (
                     <button key={s} type="button" className="chip" disabled={locked} onClick={() => send(s)}>
@@ -298,7 +315,7 @@ export default function StudentTutorTuning({
                 <div key={i} className="bubble user">{m.content}</div>
               ) : (
                 <div key={i} className={`tune-turn ${turns[i]?.foundation ? "is-foundation" : ""}`}>
-                  {turns[i] && (turns[i].stepId !== null || turns[i].foundation || turns[i].returned) && (
+                  {showTools && turns[i] && (turns[i].stepId !== null || turns[i].foundation || turns[i].returned) && (
                     <div className="turn-flags">
                       {turns[i].stepId !== null && <span className="turn-step">{stepName(turns[i].stepId)}</span>}
                       {turns[i].foundation && <span className="turn-down"><CornerDownRight size={13} strokeWidth={1.85} aria-hidden="true" />기초 질문으로 내려감</span>}
@@ -306,7 +323,7 @@ export default function StudentTutorTuning({
                     </div>
                   )}
                   <div className="bubble assistant">{renderReply(m.content)}</div>
-                  <div className="tune-meta">
+                  {showTools && <div className="tune-meta">
                     {m.tunedNote && <span className="tune-badge" title={m.tunedNote}>규칙 반영됨</span>}
                     {m.previousContent !== undefined && (
                       <button type="button" className="tune-link" onClick={() => setShowPrev((s) => ({ ...s, [i]: !s[i] }))}>
@@ -329,15 +346,15 @@ export default function StudentTutorTuning({
                       <SlidersHorizontal size={13} strokeWidth={1.85} aria-hidden="true" />
                       {tuneAt === i ? "다듬기 닫기" : "이 답변 다듬기"}
                     </button>
-                  </div>
-                  {m.tunedNote && <p className="tune-note">반영한 피드백: {m.tunedNote}</p>}
-                  {showPrev[i] && m.previousContent !== undefined && (
+                  </div>}
+                  {showTools && m.tunedNote && <p className="tune-note">반영한 피드백: {m.tunedNote}</p>}
+                  {showTools && showPrev[i] && m.previousContent !== undefined && (
                     <div className="tune-prev">
                       <span>이전 답변</span>
                       <div>{renderReply(m.previousContent)}</div>
                     </div>
                   )}
-                  {tuneAt === i && (
+                  {showTools && tuneAt === i && (
                     <div className="tune-bar">
                       <b>이 답변을 어떻게 바꿀까요?</b>
                       <div className="tune-chips">
@@ -379,6 +396,11 @@ export default function StudentTutorTuning({
             <div ref={endRef} />
           </div>
 
+          {!!chat.length && <div className="row gap preview-prompts">
+            {["지금 단계 힌트 줘", "내 풀이 기록 보여 줘"].map((text) => (
+              <button type="button" className="chip" key={text} disabled={locked} onClick={() => send(text)}>{text}</button>
+            ))}
+          </div>}
           <form
             className="composer"
             onSubmit={(e) => {
@@ -400,7 +422,9 @@ export default function StudentTutorTuning({
               }}
             />
             <div className="row gap">
-              <button type="button" className="ghost icon-btn" disabled={locked || !chat.length} onClick={onClearChat}>
+              <button type="button" className="ghost icon-btn" disabled={locked || !chat.length} onClick={() => {
+                setInput(""); setChips([]); setNote(""); setShowPrev({}); setTuneAt(null); onClearChat();
+              }}>
                 <RotateCcw size={13} strokeWidth={1.85} aria-hidden="true" />
                 새 대화
               </button>
@@ -412,7 +436,7 @@ export default function StudentTutorTuning({
           </form>
         </div>
 
-        <aside className="tuning-panel">
+        {showTools && <aside className="tuning-panel" aria-label="교수자 전용 도구">
           <div className="tune-section">
             <h4>
               선수 개념 진행{" "}
@@ -466,9 +490,9 @@ export default function StudentTutorTuning({
               <p className="hint">답변을 다듬으면 보완 규칙이 여기에 쌓이고 설계서와 PDF에 자동 반영됩니다.</p>
             )}
           </div>
-        </aside>
+        </aside>}
       </div>
-      <p className="hint mt-sm">대화는 이 브라우저에만 있고 저장하지 않습니다.</p>
+      <p className="hint mt-sm">이름과 학번은 입력하지 마세요. 표를 복사하거나 수업 후 피드백에서 체험 기록을 불러올 수 있습니다.</p>
     </section>
   );
 }
@@ -479,6 +503,23 @@ const TUNING_CSS = `
 .reply-table table { border-collapse: collapse; font-size: 12.5px; background: #fff; }
 .reply-table th, .reply-table td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
 .tuning-layout { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; margin-top: 14px; align-items: start; }
+.tuning-layout.student-only { grid-template-columns: minmax(0, 1fr); }
+.preview-problem { padding: 9px 16px; background: #f4f7ff; font-size: 14px; overflow: auto; max-height: 150px; flex: none; }
+.preview-problem summary { color: var(--brand); cursor: pointer; font-weight: 700; }
+.preview-problem p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; }
+.preview-prompts { padding: 8px 12px; }
+.tuning-chat .msgs { min-height: 0; }
+.tuning-chat .empty { margin: auto; padding: 8px; }
+.tuning-chat .tune-turn { min-width: 0; }
+.tuning-chat .chathead { gap: 8px; flex-wrap: wrap; }
+.tuning-chat .composer textarea { min-width: 0; }
+@media (max-width: 600px) {
+  .tuning-chat .composer { display: grid; grid-template-columns: minmax(0,1fr); }
+  .tuning-chat .composer .row { justify-content: space-between; }
+  .tuning-chat .preview-prompts { gap: 4px; }
+  .tuning-chat .preview-prompts .chip { font-size: 12px; padding: 5px 8px; }
+  .tuning-chat .tune-turn .bubble { max-width: 100%; }
+}
 @media (max-width: 960px) { .tuning-layout { grid-template-columns: 1fr; } }
 .tuning-chat { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; height: 580px; background: #fff; min-width: 0; }
 .tune-version { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--brand); color: #fff; }
