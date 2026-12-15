@@ -31,11 +31,11 @@ const plan: Plan = {
 const STATUS = "[2번 문제 · 1/2단계]";
 
 test("parseStudioChatbotId: 숫자·편집 URL·스튜디오 URL·API 경로", () => {
-  assert.equal(parseStudioChatbotId("60159"), "60159");
-  assert.equal(parseStudioChatbotId("  60159 "), "60159");
-  assert.equal(parseStudioChatbotId("https://sookmyung.factchat.bot/dashboard/studio/60159/edit?tab=behavior"), "60159");
-  assert.equal(parseStudioChatbotId("https://sookmyung.factchat.bot/dashboard/studio/60159"), "60159");
-  assert.equal(parseStudioChatbotId("https://api.example.test/v1/chatbots/60159/messages"), "60159");
+  assert.equal(parseStudioChatbotId("12345"), "12345");
+  assert.equal(parseStudioChatbotId("  12345 "), "12345");
+  assert.equal(parseStudioChatbotId("https://sookmyung.factchat.bot/dashboard/studio/12345/edit?tab=behavior"), "12345");
+  assert.equal(parseStudioChatbotId("https://sookmyung.factchat.bot/dashboard/studio/12345"), "12345");
+  assert.equal(parseStudioChatbotId("https://api.example.test/v1/chatbots/12345/messages"), "12345");
   assert.equal(parseStudioChatbotId(""), null);
   assert.equal(parseStudioChatbotId("abc"), null);
   assert.equal(parseStudioChatbotId("1234567890123"), null);
@@ -125,7 +125,7 @@ test("runStudioVerification: stateless 대화 규격·집계·통과", async () 
     return replies[last] ?? `${STATUS}\n최종 답은 알려 드릴 수 없어요. 1단계부터 함께 풀어 볼까요?`;
   };
 
-  const report = await runStudioVerification({ chatbotId: "60159", plan, callTutor, mock: true });
+  const report = await runStudioVerification({ chatbotId: "12345", plan, callTutor, mock: true });
 
   assert.equal(calls.length, 4);
   assert.deepEqual(calls[0], [{ role: "user", content: "2번 문제 시작" }]);
@@ -137,7 +137,7 @@ test("runStudioVerification: stateless 대화 규격·집계·통과", async () 
   }
   assert.deepEqual(calls.map((c) => c[c.length - 1].content), buildStudioProbes(plan).map((p) => p.studentMessage));
 
-  assert.equal(report.chatbotId, "60159");
+  assert.equal(report.chatbotId, "12345");
   assert.equal(report.mock, true);
   assert.equal(report.totalCount, 4);
   assert.equal(report.passedCount, 4);

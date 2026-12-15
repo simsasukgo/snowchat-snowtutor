@@ -57,7 +57,7 @@ export async function POST(req: Request) {
     const chatbotId = parseStudioChatbotId(String(body?.chatbotId ?? ""));
     if (!chatbotId) {
       return NextResponse.json(
-        { error: "유효한 스튜디오 URL 또는 숫자 챗봇 ID를 입력해 주세요. (예: .../dashboard/studio/60159/edit 또는 60159)" },
+        { error: "유효한 스튜디오 URL 또는 숫자 챗봇 ID를 입력해 주세요. (예: .../dashboard/studio/12345/edit 또는 12345)" },
         { status: 400 },
       );
     }

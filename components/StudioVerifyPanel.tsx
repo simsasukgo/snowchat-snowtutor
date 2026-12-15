@@ -104,7 +104,7 @@ export default function StudioVerifyPanel({ plan, initialChatbotId, initialRepor
           value={input}
           disabled={running || disabled}
           aria-label="스튜디오 URL 또는 챗봇 ID"
-          placeholder="예: https://sookmyung.factchat.bot/dashboard/studio/60159/edit 또는 60159"
+          placeholder="예: https://sookmyung.factchat.bot/dashboard/studio/12345/edit 또는 12345"
           onChange={(e) => setInput(e.target.value)}
         />
         <button type="submit" className="primary sv-btn" disabled={running || disabled || !input.trim()}>

@@ -26,6 +26,7 @@ import ClassReport from "@/components/ClassReport";
 import ExportModal from "@/components/ExportModal";
 import MaterialUploadBox from "@/components/MaterialUploadBox";
 import StudioVerifyPanel from "@/components/StudioVerifyPanel";
+import StudioVisualGuide from "@/components/StudioVisualGuide";
 import StudentTutorTuning, { type TunedMsg } from "@/components/StudentTutorTuning";
 import TutorSidebar from "@/components/TutorSidebar";
 import { splitAnswerLines } from "@/lib/answer-lines";
@@ -1164,6 +1165,9 @@ export default function Page() {
                         <span>SNOWCHAT 새 챗봇 만들기 열기 (새 탭)</span>
                       </a>
                       <span className="hint">순서: + 직접 만들기 → 동작 탭(1번) · 프로필 탭(2번) 저장 → 공유 탭 링크 복사</span>
+                    </div>
+                    <div className="mt">
+                      <StudioVisualGuide />
                     </div>
                     <div className="field mt">
                       <div className="publish-head">
