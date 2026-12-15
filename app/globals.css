@@ -634,3 +634,122 @@ html body .app-shell .mub .mub-title span { font-size: 13px; }
 .app-shell .sidebar .sb-backup { flex-direction: row; gap: 4px; padding-top: 6px; }
 .app-shell .sidebar .sb-backup button { flex: 1; height: 36px; background: none; color: var(--muted); font-size: 13px; font-weight: 600; border-radius: 10px; }
 .app-shell .sidebar .sb-backup button:hover:not(:disabled) { background: #ECEFF3; color: var(--ink); }
+
+/* 입력 항목: 라벨과 입력 글자를 한 단계 키워 눈에 잘 띄게 */
+.app-shell .card label:not(.chip):not(.check) { font-size: 16px; }
+.app-shell .card label:not(.chip):not(.check) .hint { font-size: 14px; font-weight: 500; }
+.app-shell .card label:not(.chip):not(.check) input.text,
+.app-shell .card label:not(.chip):not(.check) textarea,
+.app-shell .card label:not(.chip):not(.check) select { font-size: 16px; }
+.app-shell .card details > summary { font-size: 16px; }
+
+/* 읽는 글자 키우기: 설명·힌트 14px, 보조 글자 13px 이상 (그림 속 화면 글자는 제외) */
+.app-shell .card .hint,
+.app-shell .guide-steps li p,
+.app-shell .flow-label,
+.app-shell .foundation-tag,
+.app-shell .foundation-return { font-size: 14px; }
+.app-shell .stage-nav .long-label,
+.app-shell nav[aria-label="튜터 제작 5단계"] .long-label { font-size: 14px; }
+
+/* 4단계: SNOWCHAT 안내 그림 설명과 자동 검증 패널 (styled-jsx보다 앞서도록 선택자를 길게) */
+html body .app-shell .svg-toggle { font-size: 13px; }
+html body .app-shell .svg-card-head { font-size: 14px; }
+html body .app-shell .svg-point { font-size: 13.5px; }
+html body .app-shell .svg-tip { font-size: 13px; }
+html body .app-shell .sv-tag { font-size: 13px; }
+html body .app-shell .sv-desc,
+html body .app-shell .sv-probe-notes,
+html body .app-shell .sv-probe-ms,
+html body .app-shell .sv-probe-body p,
+html body .app-shell .sv-tip,
+html body .app-shell .sv-guide.sv-guide ul,
+html body .app-shell .sv-guide.sv-guide code { font-size: 13px; }
+html body .app-shell .sv-guide.sv-guide summary { font-size: 14px; }
+
+/* 자동 점검 막대와 정답 확인 줄: 막대 크기에 맞게 글자를 키움 */
+html body .app-shell .qg { font-size: 15px; }
+html body .app-shell .qg .qg-bar { padding: 6px 12px 6px 20px; min-height: 0; }
+html body .app-shell .qg .qg-title { font-size: 16px; gap: 8px; }
+html body .app-shell .qg .qg-title svg { width: 18px; height: 18px; }
+html body .app-shell .qg .qg-toggle { font-size: 14px; }
+html body .app-shell .qg .qg-chip { font-size: 13px; padding: 2px 10px; }
+html body .app-shell .qg .qg-sum,
+html body .app-shell .qg .qg-checks li { font-size: 14px; }
+html body .app-shell .qg .qg-issues { font-size: 13px; }
+.app-shell .card p.ok, .app-shell .card p.status { font-size: 15px; padding: 14px 20px; }
+
+/* 버튼·막대 크기 균형: 박스에 비해 글자가 작아 보이지 않게 */
+.app-shell button.ghost { font-size: 15px; padding: 9px 16px; }
+.app-shell button.primary { padding: 12px 22px; }
+html body .app-shell .qg { padding: 4px 8px; }
+html body .app-shell .qg .qg-bar { padding: 8px 8px 8px 16px; }
+.app-shell .ws-course, .app-shell .ws-mock { font-size: 14px; }
+
+/* 글자 위계 통일: 큰 제목 24 / 소제목·접는 제목 16 / 설명 14 */
+.app-shell .publish-head { margin-bottom: 10px; }
+.app-shell .publish-head b,
+.app-shell .upload-drop b,
+.app-shell .context-box > summary strong,
+.app-shell .context-box strong.ico-inline,
+.app-shell .flow-title { font-size: 16px; font-weight: 700; }
+html body .app-shell .context-box strong { font-size: 16px; }
+html body .app-shell .sv-guide.sv-guide summary { font-size: 16px; font-weight: 700; }
+.app-shell .pdf-card h2 { font-size: 24px; }
+
+/* 4단계 입력 블록: 제목 - 설명 - 박스 간격과 박스 안 글자 시작 위치(16px) 맞춤 */
+.app-shell .field .hint { margin: 0 0 12px; }
+.app-shell .field .publish-head + .hint { margin-top: 0; }
+.app-shell .field .warn-line { margin: 0 0 12px; padding: 12px 16px; }
+.app-shell .field .copyrow { margin-top: 0; }
+.app-shell .field .sugg-copy-list { margin-top: 0; }
+
+/* 자동 검증 패널: 카드 제목과 중복되는 제목·바깥 테두리 상자 제거 */
+html body .app-shell .sv { border: 0; padding: 0; background: transparent; font-size: 14px; }
+html body .app-shell .sv .sv-title { display: none; }
+html body .app-shell .sv .sv-head { justify-content: flex-start; margin-bottom: 6px; }
+html body .app-shell .sv .sv-desc { margin: 0 0 12px; }
+
+/* 두 칸 입력: 라벨이 두 줄로 꺾여도 입력칸 높이를 맞춤 */
+.app-shell .form-grid-2 { align-items: end; }
+
+/* 체험 모드는 화면 위쪽 배지에 이미 있으니 채팅 창 머리의 중복 표시는 숨김 */
+.app-shell .chat-mode.is-mock { display: none; }
+
+/* 자동 검증 패널 정리: 중복 알약 제거, 설명·접는 목록 글자 위계 통일 */
+html body .app-shell .sv .sv-head { display: none; }
+html body .app-shell .sv .sv-desc { font-size: 14px; line-height: 1.55; margin: 0 0 14px; }
+html body .app-shell .sv .sv-form input { font-size: 15px; }
+html body .app-shell .sv-guide.sv-guide { margin-top: 14px; border-top: 0; padding-top: 0; }
+html body .app-shell .sv-guide.sv-guide summary { color: var(--ink); font-size: 16px; font-weight: 700; }
+html body .app-shell .sv-guide.sv-guide ul { font-size: 14px; line-height: 1.65; gap: 8px; padding-left: 20px; }
+html body .app-shell .sv-guide.sv-guide code { font-family: inherit; font-size: inherit; font-weight: 700; background: none; padding: 0; border-radius: 0; }
+
+/* 5단계 피드백 화면 정리 */
+html body .app-shell #report h3 { font-size: 18px; margin: 28px 0 4px; }
+html body .app-shell #report h3 + .hint { margin: 0 0 4px; }
+html body .app-shell #report .cr-card { padding: 18px 22px; }
+html body .app-shell #report .cr-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+html body .app-shell #report .cr-name { font-size: 16px; font-weight: 700; }
+html body .app-shell #report .cr-rate { font-size: 14px; font-weight: 700; color: #B42318; white-space: nowrap; }
+html body .app-shell #report .cr-meta { margin: 4px 0 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
+html body .app-shell #report .cr-q { margin-top: 12px; padding: 12px 16px; background: #fff; border-radius: 12px; }
+html body .app-shell #report .cr-q span { display: block; font-size: 14px; font-weight: 700; color: var(--brand); }
+html body .app-shell #report .cr-q p { margin: 4px 0 0; font-size: 15px; line-height: 1.6; }
+html body .app-shell #report .cr-q + .cr-meta { margin-top: 12px; }
+html body .app-shell #report .pdf-callout .qs { padding-left: 20px; font-size: 15px; line-height: 1.7; margin-top: 4px; }
+html body .app-shell #report .pdf-callout .qs b { color: var(--ink); font-size: inherit; margin: 0; }
+html body .app-shell #report .pdf-callout > b { font-size: 16px; }
+html body .app-shell #report .pdf-callout > .hint { margin: 4px 0 10px; }
+html body .app-shell #report .seg { display: flex; height: 10px; margin-top: 12px; border-radius: 5px; overflow: hidden; background: #E5E8EB; gap: 2px; }
+html body .app-shell #report .seg i { display: block; height: 100%; }
+html body .app-shell #report .seg .clean, html body .app-shell #report .cr-legend em.clean { background: #1E7B4F; }
+html body .app-shell #report .seg .helped, html body .app-shell #report .cr-legend em.helped { background: #F2B134; }
+html body .app-shell #report .seg .failed, html body .app-shell #report .cr-legend em.failed { background: #D92D20; }
+html body .app-shell #report .cr-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; }
+html body .app-shell #report .cr-legend span { display: inline-flex; align-items: center; gap: 6px; }
+html body .app-shell #report .cr-legend em { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+html body .app-shell #report textarea { margin-top: 4px; }
+html body .app-shell #report .row.gap.mt-sm { margin-top: 12px; }
+html body .app-shell #report .note { margin-top: 20px; font-size: 14px; line-height: 1.6; }
+
