@@ -288,7 +288,7 @@ export default function StudentTutorTuning({
               <b>{title} 튜터</b>
               <span className="tune-version">{version}</span>
             </div>
-            <span>{built.mock ? "체험 모드" : "SNOWCHAT API로 실행"}</span>
+            <span className={built.mock ? "chat-mode is-mock" : "chat-mode"}>{built.mock ? "체험 모드" : "SNOWCHAT API로 실행"}</span>
           </div>
 
           <details className="preview-problem" open={!chat.length}>

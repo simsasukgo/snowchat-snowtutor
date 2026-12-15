@@ -153,11 +153,19 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
           </p>
           {report.reteach.length ? (
             report.reteach.map((s) => (
-              <div key={s.step} className="field">
-                <b>{s.concept}</b> — 답한 {s.attempted}명 중 {s.helped + s.failed}명이 막혔어요 ({percent(s.struggleRate)})
-                <p className="hint">도움받고 통과 {s.helped}명 · 미통과 {s.failed}명</p>
-                <p><b>다음 수업 5분 질문</b> · {reviewPrompt(s, steps[s.step - 1]).question}</p>
-                {s.wrongAnswers.length > 0 && <p className="hint">나온 오답: {s.wrongAnswers.map((w) => `${w.answer} (${w.count}명)`).join(", ")}</p>}
+              <div key={s.step} className="field cr-card">
+                <div className="cr-card-head">
+                  <b className="cr-name">{s.concept}</b>
+                  <span className="cr-rate">막힘 {percent(s.struggleRate)}</span>
+                </div>
+                <p className="cr-meta">
+                  답한 {s.attempted}명 중 {s.helped + s.failed}명이 막혔어요 · 도움받고 통과 {s.helped}명 · 미통과 {s.failed}명
+                </p>
+                <div className="cr-q">
+                  <span>다음 수업 5분 질문</span>
+                  <p>{reviewPrompt(s, steps[s.step - 1]).question}</p>
+                </div>
+                {s.wrongAnswers.length > 0 && <p className="cr-meta">나온 오답: {s.wrongAnswers.map((w) => `${w.answer} (${w.count}명)`).join(", ")}</p>}
               </div>
             ))
           ) : (
@@ -175,7 +183,7 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
               <ul className="qs">
                 {targets.map((s) => (
                   <li key={s.step}>
-                    {s.step}. {s.concept} · 막힘 {percent(s.struggleRate)} (답한 {s.attempted}명 중 {s.helped + s.failed}명)
+                    <b>{s.concept}</b> · 막힘 {percent(s.struggleRate)} (답한 {s.attempted}명 중 {s.helped + s.failed}명)
                   </li>
                 ))}
               </ul>
@@ -203,20 +211,30 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
 
           <h3 className="mt">단계별 막힘 비율</h3>
           {report.steps.map((s) => (
-            <div key={s.step} className="field">
-              <div className="row between">
-                <b>{s.step}. {s.concept}</b>
-                <span>{s.attempted ? percent(s.struggleRate) : "-"}</span>
+            <div key={s.step} className="field cr-card">
+              <div className="cr-card-head">
+                <b className="cr-name">{s.step}. {s.concept}</b>
+                <span className="cr-rate">{s.attempted ? `막힘 ${percent(s.struggleRate)}` : "-"}</span>
               </div>
-              <div className="bar" aria-hidden="true"><i style={{ width: percent(1 - s.struggleRate) }} /></div>
-              <p className="hint">
-                도움 없이 통과 {s.clean} · 도움받고 통과 {s.helped} · 미통과 {s.failed}
-                {s.skipped > 0 && ` · 건너뜀 ${s.skipped}`}
-                {s.notReached > 0 && ` · 미도달 ${s.notReached}`}
+              <div className="seg" aria-hidden="true">
+                {s.attempted > 0 && (
+                  <>
+                    <i className="clean" style={{ width: percent(s.clean / s.attempted) }} />
+                    <i className="helped" style={{ width: percent(s.helped / s.attempted) }} />
+                    <i className="failed" style={{ width: percent(s.failed / s.attempted) }} />
+                  </>
+                )}
+              </div>
+              <p className="cr-meta cr-legend">
+                <span><em className="clean" />도움 없이 통과 {s.clean}</span>
+                <span><em className="helped" />도움받고 통과 {s.helped}</span>
+                <span><em className="failed" />미통과 {s.failed}</span>
+                {s.skipped > 0 && <span>건너뜀 {s.skipped}</span>}
+                {s.notReached > 0 && <span>미도달 {s.notReached}</span>}
               </p>
             </div>
           ))}
-          <p className="note">막대의 분홍 부분이 막힌 비율이에요. 막힘은 힌트나 기초 질문을 썼거나 통과하지 못한 경우예요. 풀이 기록은 튜터가 적은 것이라 채점 자료로 쓰지 않습니다.</p>
+          <p className="note">막힘은 힌트나 기초 질문을 쓰고 통과했거나(노랑) 통과하지 못한(빨강) 경우예요. 풀이 기록은 튜터가 적은 것이라 채점 자료로 쓰지 않습니다.</p>
           <div className="row end gap">
             <button type="button" className="ghost" onClick={() => downloadText(`${title}-이해도-보고서.md`, reportMarkdown(title, report, steps, source))}>
               <Download size={14} {...ICON} />

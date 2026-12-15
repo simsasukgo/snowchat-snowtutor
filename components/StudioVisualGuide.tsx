@@ -1,23 +1,10 @@
 "use client";
 
-// SNOWCHAT 스튜디오 화면 배치를 본뜬 4단계 미니 화면 안내. 어디에 무엇을 붙여넣는지 번호로 짚어 줍니다.
-// 실제 이름·계정·챗봇 ID 같은 개인정보는 넣지 않습니다.
-import { useState, type ReactNode } from "react";
-import {
-  ArrowRight,
-  ChevronDown,
-  ChevronLeft,
-  ChevronUp,
-  CornerDownLeft,
-  Lightbulb,
-  Link,
-  MonitorSmartphone,
-  MousePointerClick,
-  Plus,
-  Save,
-  ToggleLeft,
-  ToggleRight,
-} from "lucide-react";
+// SNOWCHAT 스튜디오 실제 화면 캡처 4장으로 "어디에 무엇을 붙여넣는지" 번호로 짚어 줍니다.
+// 캡처는 public/studio-guide/step-N.png. 계정 이름·이메일이 보이지 않게 잘라 썼습니다.
+// SNOWCHAT 화면이 바뀌면 이미지만 다시 찍어 바꾸고, 강조 위치(%)는 아래 STEPS의 marks에서 맞춥니다.
+import { useState } from "react";
+import { ChevronDown, ChevronUp, Lightbulb, MonitorSmartphone } from "lucide-react";
 
 export type StudioVisualGuideProps = {
   defaultOpen?: boolean;
@@ -25,179 +12,84 @@ export type StudioVisualGuideProps = {
 
 const I = { strokeWidth: 1.85, "aria-hidden": true } as const;
 
-// 미니 화면 안 하이라이트 배지(번호 + 동작)
-function Mark({ n, children }: { n: number; children: ReactNode }) {
-  return (
-    <span className="svg-mark">
-      <i>{n}</i>
-      {children}
-      <style jsx>{`
-        .svg-mark {
-          position: relative;
-          z-index: 1;
-          align-self: center;
-          width: fit-content;
-          display: inline-flex;
-          align-items: center;
-          gap: 4px;
-          padding: 1px 7px 1px 2px;
-          border-radius: 999px;
-          background: #1b3b7a;
-          color: #fff;
-          font-size: 10px;
-          font-weight: 700;
-          white-space: nowrap;
-          box-shadow: 0 0 0 3px rgba(27, 59, 122, 0.18);
-        }
-        .svg-mark i {
-          font-style: normal;
-          width: 14px;
-          height: 14px;
-          border-radius: 50%;
-          display: grid;
-          place-items: center;
-          background: #fff;
-          color: #1b3b7a;
-          font-size: 9.5px;
-        }
-      `}</style>
-    </span>
-  );
-}
+// 이미지 위 강조 상자. 값은 이미지 크기에 대한 % (left, top, width, height)
+type Mark = { l: number; t: number; w: number; h: number };
 
-function Tabs({ active }: { active: "프로필" | "동작" }) {
-  return (
-    <div className="m-tabs">
-      {(["프로필", "동작", "지식·연결"] as const).map((t) => (
-        <span key={t} className={t === active ? "on" : ""}>
-          {t}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-type Step = { n: number; title: ReactNode; point: string; tip: string; screen: ReactNode };
+type Step = {
+  n: number;
+  title: string;
+  src: string;
+  width: number;
+  height: number;
+  alt: string;
+  marks: Mark[];
+  // 번호 배지를 붙일 강조 상자와 위치(in: 상자 안 왼쪽 위, below: 상자 바로 아래)
+  badge: { mark: number; at: "in" | "below" };
+  point: string;
+  tip: string;
+};
 
 const STEPS: Step[] = [
   {
     n: 1,
     title: "새 챗봇 만들기",
-    point: "스튜디오 열기 후 가운데 ‘+ 직접 만들기’를 눌러요.",
+    src: "/studio-guide/step-1.png",
+    width: 761,
+    height: 420,
+    alt: "SNOWCHAT 스튜디오의 새 챗봇 만들기 화면. 아래쪽에 + 직접 만들기 버튼이 있습니다.",
+    marks: [{ l: 0, t: 87.5, w: 100, h: 11.5 }],
+    badge: { mark: 0, at: "in" },
+    point: "새 챗봇 화면에서 아래쪽 ‘+ 직접 만들기’를 눌러요.",
     tip: "템플릿에서 고르지 말고 빈 챗봇으로 시작해야 지침이 섞이지 않아요.",
-    screen: (
-      <>
-        <div className="m-top">
-          <ChevronLeft size={11} {...I} />
-          <span>스튜디오</span>
-          <span className="m-sep">/</span>
-          <b>새 챗봇 만들기</b>
-        </div>
-        <div className="m-center">
-          <span className="m-ghostline" />
-          <span className="m-or">또는</span>
-          <span className="m-hl m-btn">
-            <Plus size={11} {...I} />
-            직접 만들기
-          </span>
-          <Mark n={1}>
-            <MousePointerClick size={10} {...I} />
-            클릭
-          </Mark>
-        </div>
-      </>
-    ),
   },
   {
     n: 2,
     title: "[동작] 탭 › 프롬프트",
-    point: "반드시 ‘동작’ 탭 프롬프트 칸에 넣고 웹 검색은 꺼요.",
-    tip: "‘소개’ 칸은 학생에게 그대로 보이는 문구라 지침을 넣으면 정답 기준이 노출될 수 있어요.",
-    screen: (
-      <>
-        <Tabs active="동작" />
-        <div className="m-field">
-          <span className="m-label">프롬프트</span>
-          <span className="m-hl m-area">
-            <span className="m-lines" />
-            <Mark n={2}>1번 붙여넣기</Mark>
-          </span>
-        </div>
-        <div className="m-foot">
-          <span className="m-warn">소개 칸 X</span>
-          <span className="m-toggle">
-            웹 검색
-            <ToggleLeft size={14} {...I} />
-            OFF
-          </span>
-        </div>
-      </>
-    ),
+    src: "/studio-guide/step-2.png",
+    width: 585,
+    height: 585,
+    alt: "SNOWCHAT 챗봇 편집 화면의 동작 탭. 언어 모델 아래에 프롬프트 입력 칸이 있습니다.",
+    marks: [
+      { l: 9.5, t: 0.5, w: 10.5, h: 6.5 },
+      { l: 1, t: 56, w: 97, h: 44 },
+    ],
+    badge: { mark: 1, at: "in" },
+    point: "[동작] 탭의 프롬프트 칸에 붙여 넣어요. 아래 ‘사용 가능한 기능’의 웹 검색 등은 꺼 두세요.",
+    tip: "[프로필] 탭의 ‘주요 특징’ 칸은 학생에게 그대로 보여요. 지침을 넣으면 정답 기준이 노출될 수 있어요.",
   },
   {
     n: 3,
     title: "[프로필] 탭 › 추천 질문",
-    point: "아래 추천 질문을 하나씩 복사해 Enter로 4칸 나눠 넣어요.",
+    src: "/studio-guide/step-3.png",
+    width: 585,
+    height: 345,
+    alt: "SNOWCHAT 챗봇 편집 화면의 프로필 탭 아래쪽. 추천 질문 입력 칸과 등록된 질문 4개가 보입니다.",
+    marks: [
+      { l: 1, t: 14.5, w: 97, h: 11.5 },
+      { l: 1, t: 45.5, w: 97, h: 53 },
+    ],
+    badge: { mark: 1, at: "in" },
+    point: "추천 질문을 한 줄씩 입력하고 Enter를 눌러 4개를 만들어요.",
     tip: "한 칸에 여러 줄을 한꺼번에 붙이면 버튼 하나로 합쳐져요. 한 줄 넣고 Enter를 반복하세요.",
-    screen: (
-      <>
-        <Tabs active="프로필" />
-        <div className="m-field">
-          <span className="m-label">
-            추천 질문 <em>4/10</em>
-          </span>
-          <span className="m-hl m-input">
-            <span>1번 문제 시작</span>
-            <span className="m-key">
-              <CornerDownLeft size={9} {...I} />
-              Enter
-            </span>
-          </span>
-          <Mark n={3}>하나씩 4번</Mark>
-        </div>
-      </>
-    ),
   },
   {
     n: 4,
-    title: (
-      <>
-        저장 <ArrowRight size={12} {...I} /> [공유] 링크 · API
-      </>
-    ),
-    point: "저장 후 ‘공유’에서 링크를 복사하고, API를 켜면 아래에서 자동 검증돼요.",
-    tip: "‘API로 이 챗봇 호출하기’ 스위치를 켜야 튜터랩이 실제 챗봇에 4종 시나리오를 보내 점검할 수 있어요.",
-    screen: (
-      <>
-        <div className="m-top">
-          <ChevronLeft size={11} {...I} />
-          <span>내 챗봇</span>
-          <span className="m-hl m-share">공유</span>
-          <Mark n={4}>열기</Mark>
-        </div>
-        <div className="m-pop">
-          <span>
-            <Link size={10} {...I} />
-            공개 링크 복사
-          </span>
-          <span>
-            API 호출 스위치
-            <ToggleRight size={14} className="m-on" {...I} />
-            ON
-          </span>
-        </div>
-        <div className="m-foot end">
-          <span className="m-save">
-            <Save size={10} {...I} />
-            저장
-          </span>
-        </div>
-      </>
-    ),
+    title: "저장 › [공유] 링크 · API",
+    src: "/studio-guide/step-4.png",
+    width: 710,
+    height: 230,
+    alt: "SNOWCHAT 챗봇 편집 화면 위쪽의 공유 버튼과, 열린 공유 창의 API 탭. API로 이 챗봇 호출하기 스위치가 있습니다.",
+    marks: [
+      { l: 31.8, t: 1, w: 9, h: 15 },
+      { l: 90.5, t: 49, w: 8, h: 13 },
+    ],
+    badge: { mark: 1, at: "below" },
+    point: "[공유]의 [외부 공유]에서 링크를 켜고, [API] 탭의 ‘API로 이 챗봇 호출하기’를 켠 뒤 저장해요.",
+    tip: "‘API로 이 챗봇 호출하기’를 켜야 SNOWTUTOR가 실제 챗봇에 4종 시나리오를 보내 점검할 수 있어요.",
   },
 ];
 
-export default function StudioVisualGuide({ defaultOpen = true }: StudioVisualGuideProps) {
+export default function StudioVisualGuide({ defaultOpen = false }: StudioVisualGuideProps) {
   const [open, setOpen] = useState(defaultOpen);
   const [picked, setPicked] = useState<number | null>(null);
   const pickedStep = STEPS.find((s) => s.n === picked);
@@ -230,8 +122,19 @@ export default function StudioVisualGuide({ defaultOpen = true }: StudioVisualGu
                     <i className="svg-num">{s.n}</i>
                     <b>{s.title}</b>
                   </span>
-                  <span className="mini" aria-hidden="true">
-                    {s.screen}
+                  <span className="shot">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={s.src} width={s.width} height={s.height} alt={s.alt} loading="lazy" />
+                    {s.marks.map((m, i) => (
+                      <span
+                        key={i}
+                        className="shot-mark"
+                        aria-hidden="true"
+                        style={{ left: `${m.l}%`, top: `${m.t}%`, width: `${m.w}%`, height: `${m.h}%` }}
+                      >
+                        {i === s.badge.mark && <i className={s.badge.at === "below" ? "below" : undefined}>{s.n}</i>}
+                      </span>
+                    ))}
                   </span>
                   <span className="svg-point">{s.point}</span>
                 </button>
@@ -292,8 +195,13 @@ export default function StudioVisualGuide({ defaultOpen = true }: StudioVisualGu
           margin: 10px 0 0;
           padding: 0;
           display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 8px;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 10px;
+        }
+        @media (max-width: 640px) {
+          .svg-grid {
+            grid-template-columns: minmax(0, 1fr);
+          }
         }
         .svg-grid li {
           min-width: 0;
@@ -303,8 +211,8 @@ export default function StudioVisualGuide({ defaultOpen = true }: StudioVisualGu
           height: 100%;
           display: flex;
           flex-direction: column;
-          gap: 6px;
-          padding: 8px;
+          gap: 8px;
+          padding: 10px;
           border: 1px solid var(--line);
           border-radius: 10px;
           background: #fafbfd;
@@ -330,10 +238,6 @@ export default function StudioVisualGuide({ defaultOpen = true }: StudioVisualGu
           min-width: 0;
         }
         .svg-card-head b {
-          display: inline-flex;
-          align-items: center;
-          gap: 3px;
-          flex-wrap: wrap;
           color: #1b3b7a;
         }
         .svg-num {
@@ -349,6 +253,50 @@ export default function StudioVisualGuide({ defaultOpen = true }: StudioVisualGu
           font-size: 11px;
           font-weight: 800;
         }
+        .shot {
+          position: relative;
+          display: block;
+          line-height: 0;
+          border: 1px solid #dfe4ee;
+          border-radius: 8px;
+          overflow: hidden;
+          background: #fff;
+        }
+        .shot img {
+          display: block;
+          width: 100%;
+          height: auto;
+        }
+        .shot-mark {
+          position: absolute;
+          border: 2px solid #1b3b7a;
+          border-radius: 6px;
+          background: rgba(27, 59, 122, 0.07);
+          box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9);
+          pointer-events: none;
+        }
+        .shot-mark i {
+          position: absolute;
+          top: -1px;
+          left: -1px;
+          width: 20px;
+          height: 20px;
+          border-radius: 6px 0 6px 0;
+          display: grid;
+          place-items: center;
+          background: #1b3b7a;
+          color: #fff;
+          font-style: normal;
+          font-size: 11px;
+          font-weight: 800;
+          line-height: 1;
+        }
+        .shot-mark i.below {
+          top: calc(100% + 3px);
+          left: 50%;
+          margin-left: -10px;
+          border-radius: 6px;
+        }
         .svg-point {
           font-size: 11.5px;
           line-height: 1.45;
@@ -362,208 +310,6 @@ export default function StudioVisualGuide({ defaultOpen = true }: StudioVisualGu
           color: #1b3b7a;
           font-size: 12px;
           line-height: 1.45;
-        }
-
-        /* 미니 SNOWCHAT 화면 도식 */
-        .mini {
-          position: relative;
-          display: flex;
-          flex-direction: column;
-          gap: 5px;
-          min-height: 114px;
-          padding: 6px 7px;
-          border: 1px solid #dfe4ee;
-          border-radius: 7px;
-          background: #fff;
-          font-size: 10px;
-          color: #5b6577;
-          overflow: hidden;
-        }
-        .mini :global(.m-top) {
-          display: flex;
-          align-items: center;
-          gap: 4px;
-          padding-bottom: 4px;
-          border-bottom: 1px solid #eef1f6;
-        }
-        .mini :global(.m-top b) {
-          color: #14213d;
-        }
-        .mini :global(.m-sep) {
-          color: #c0c7d4;
-        }
-        .mini :global(.m-center) {
-          flex: 1;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          gap: 4px;
-        }
-        .mini :global(.m-ghostline) {
-          width: 70%;
-          height: 6px;
-          border-radius: 3px;
-          background: #eef1f6;
-        }
-        .mini :global(.m-or) {
-          font-size: 9px;
-          color: #9aa3b2;
-        }
-        .mini :global(.m-hl) {
-          outline: 1.5px dashed #1b3b7a;
-          outline-offset: 2px;
-          border-radius: 5px;
-        }
-        .mini :global(.m-btn) {
-          display: inline-flex;
-          align-items: center;
-          gap: 3px;
-          padding: 2px 8px;
-          background: #e8eefc;
-          color: #1b3b7a;
-          font-weight: 700;
-        }
-        .mini :global(.m-tabs) {
-          display: flex;
-          gap: 2px;
-          border-bottom: 1px solid #eef1f6;
-        }
-        .mini :global(.m-tabs span) {
-          padding: 1px 6px 3px;
-          border-bottom: 2px solid transparent;
-          white-space: nowrap;
-        }
-        .mini :global(.m-tabs span.on) {
-          color: #1b3b7a;
-          font-weight: 700;
-          border-bottom-color: #1b3b7a;
-        }
-        .mini :global(.m-field) {
-          flex: 1;
-          display: flex;
-          flex-direction: column;
-          gap: 3px;
-          min-height: 0;
-        }
-        .mini :global(.m-label) {
-          font-weight: 700;
-          color: #14213d;
-        }
-        .mini :global(.m-label em) {
-          font-style: normal;
-          font-weight: 500;
-          color: #9aa3b2;
-          margin-left: 4px;
-        }
-        .mini :global(.m-area) {
-          position: relative;
-          flex: 1;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          border: 1px solid #dfe4ee;
-          background: #f7f9fc;
-        }
-        .mini :global(.m-lines) {
-          position: absolute;
-          inset: 5px 6px;
-          background: repeating-linear-gradient(#eef1f6 0 3px, transparent 3px 8px);
-          opacity: 0.8;
-        }
-        .mini :global(.m-input) {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 4px;
-          padding: 2px 4px 2px 6px;
-          border: 1px solid #dfe4ee;
-          background: #f7f9fc;
-          color: #14213d;
-        }
-        .mini :global(.m-key) {
-          display: inline-flex;
-          align-items: center;
-          gap: 2px;
-          padding: 0 4px;
-          border: 1px solid #c0c7d4;
-          border-bottom-width: 2px;
-          border-radius: 3px;
-          background: #fff;
-          font-size: 8.5px;
-          font-weight: 700;
-        }
-        .mini :global(.m-foot) {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 4px;
-        }
-        .mini :global(.m-foot.end) {
-          justify-content: flex-end;
-          margin-top: auto;
-        }
-        .mini :global(.m-warn) {
-          padding: 0 5px;
-          border-radius: 4px;
-          background: #fdecea;
-          color: #b3261e;
-          font-weight: 700;
-          font-size: 9px;
-        }
-        .mini :global(.m-toggle) {
-          display: inline-flex;
-          align-items: center;
-          gap: 2px;
-          color: #5b6577;
-          font-weight: 600;
-        }
-        .mini :global(.m-share) {
-          margin-left: auto;
-          padding: 0 6px;
-          background: #e8eefc;
-          color: #1b3b7a;
-          font-weight: 700;
-        }
-        .mini :global(.m-pop) {
-          align-self: flex-end;
-          display: grid;
-          gap: 3px;
-          padding: 4px 6px;
-          border: 1px solid #dfe4ee;
-          border-radius: 6px;
-          background: #fff;
-          box-shadow: 0 2px 6px rgba(20, 33, 61, 0.08);
-        }
-        .mini :global(.m-pop span) {
-          display: inline-flex;
-          align-items: center;
-          gap: 3px;
-          white-space: nowrap;
-        }
-        .mini :global(.m-on) {
-          color: #1b3b7a;
-        }
-        .mini :global(.m-save) {
-          display: inline-flex;
-          align-items: center;
-          gap: 3px;
-          padding: 1px 8px;
-          border-radius: 4px;
-          background: #1b3b7a;
-          color: #fff;
-          font-weight: 700;
-        }
-
-        @media (max-width: 900px) {
-          .svg-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-          }
-        }
-        @media (max-width: 480px) {
-          .svg-grid {
-            grid-template-columns: 1fr;
-          }
         }
       `}</style>
     </div>
