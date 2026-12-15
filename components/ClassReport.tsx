@@ -97,7 +97,7 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
         <p className="banner cr-line" role="status">
           <Info size={14} {...ICON} />
           <span>
-          시연용 가상 학급 {SAMPLE_COUNT}명 풀이 기록입니다(실제 학생 데이터 아님). 직접 붙여 넣거나 파일을 올리면 실제 집계로 전환됩니다.
+          시연용 가상 학급 {SAMPLE_COUNT}명 풀이 기록이에요(실제 학생 데이터 아님). 직접 붙여 넣거나 파일을 올리면 실제 집계로 전환됩니다.
           </span>
         </p>
       )}

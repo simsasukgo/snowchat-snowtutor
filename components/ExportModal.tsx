@@ -241,15 +241,15 @@ const MODAL_CSS = `
 .xm-controls { width: 380px; flex: none; display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; overflow-y: auto; border-right: 1px solid #e6e9f0; background: #fbfcfe; }
 .xm-tabs { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; gap: 3px; background: #eef1f6; border-radius: 10px; }
 .xm-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 8px; padding: 8px 6px; font-size: .82rem; font-weight: 600; color: #5a6275; background: transparent; cursor: pointer; }
-.xm-tabs button.on { background: #fff; color: #12389a; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.xm-tabs button.on { background: #fff; color: #1B3B7A; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
 .xm-block { display: grid; gap: 8px; }
 .xm-toolbar { display: flex; justify-content: space-between; align-items: center; font-size: .8rem; color: #5a6275; }
-.xm-link { border: 0; background: none; color: #12389a; font-weight: 600; cursor: pointer; padding: 0; font-size: .8rem; }
+.xm-link { border: 0; background: none; color: #1B3B7A; font-weight: 600; cursor: pointer; padding: 0; font-size: .8rem; }
 .xm-link:hover { text-decoration: underline; }
 .xm-checks { display: grid; gap: 6px; }
 .xm-checks label { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1px solid #dde2ec; border-radius: 8px; background: #fff; cursor: pointer; font-weight: 400; }
 .xm-checks label.on { border-color: #8fa6dc; background: #eef3ff; }
-.xm-checks input { margin-top: 3px; accent-color: #12389a; }
+.xm-checks input { margin-top: 3px; accent-color: #1B3B7A; }
 .xm-checks b { display: block; font-size: .85rem; }
 .xm-checks small { display: block; font-size: .74rem; color: #6a7285; line-height: 1.35; }
 .xm-desc { margin: 0; font-size: .85rem; color: #3a4152; }
@@ -259,7 +259,7 @@ const MODAL_CSS = `
 .xm-warn { margin: 0; font-size: .8rem; color: #5f4400; background: #fff9e6; border: 1px solid #f2d48a; border-radius: 8px; padding: 8px 10px; }
 .xm-actions { display: grid; gap: 8px; }
 .xm-main, .xm-sub-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px; padding: 10px 14px; font-weight: 700; font-size: .9rem; cursor: pointer; }
-.xm-main { border: 1px solid #12389a; background: #12389a; color: #fff; }
+.xm-main { border: 1px solid #1B3B7A; background: #1B3B7A; color: #fff; }
 .xm-main:hover:not(:disabled) { background: #0e2d7d; }
 .xm-sub-btn { border: 1px solid #c3cad8; background: #fff; color: #2d3445; }
 .xm-sub-btn:hover:not(:disabled) { background: #f2f4f8; }
@@ -269,7 +269,7 @@ const MODAL_CSS = `
 .xm-file { display: block; text-align: left; padding: 9px 12px; border: 1px solid #dde2ec; border-radius: 8px; background: #fff; cursor: pointer; color: inherit; font: inherit; }
 .xm-file:hover { border-color: #8fa6dc; background: #fafcff; }
 .xm-file b { display: flex; align-items: center; gap: 6px; font-size: .85rem; }
-.xm-file em { font-style: normal; font-weight: 600; color: #12389a; font-size: .8rem; }
+.xm-file em { font-style: normal; font-weight: 600; color: #1B3B7A; font-size: .8rem; }
 .xm-file small { display: block; font-size: .74rem; color: #6a7285; line-height: 1.4; margin-top: 2px; }
 .xm-foot { margin-top: auto; display: grid; gap: 6px; }
 .xm-status { margin: 0; font-size: .84rem; font-weight: 600; }
@@ -278,7 +278,7 @@ const MODAL_CSS = `
 .xm-tip { margin: 0; font-size: .78rem; color: #5a6275; }
 .xm-preview { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #e9ecf2; }
 .xm-preview-bar { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 16px; font-size: .78rem; color: #5a6275; background: #f4f6f9; border-bottom: 1px solid #dde2ec; }
-.xm-preview-bar b { color: #12389a; font-size: .8rem; }
+.xm-preview-bar b { color: #1B3B7A; font-size: .8rem; }
 .xm-paper { flex: 1; min-height: 0; padding: 14px; }
 .xm-paper iframe { display: block; width: 100%; height: 100%; border: 1px solid #d5dbe8; border-radius: 6px; background: #eef0f4; box-shadow: 0 4px 18px rgba(0,0,0,.08); }
 @media (max-width: 900px) {

@@ -243,10 +243,10 @@ export default function StudentTutorTuning({
   return (
     <section className="card mt" id="try">
       <style>{TUNING_CSS}</style>
-      <p className="who">학생이 보는 화면 · 대화형 튜닝</p>
+      <p className="who">학생 화면 미리보기</p>
       <h2>학생 입장에서 써 보고 바로 다듬기</h2>
       <p className="hint">
-        &ldquo;그냥 답 알려 주세요&rdquo;나 틀린 답을 넣어 보세요. 마음에 들지 않는 답변은 말풍선 아래 <b>이 답변 다듬기</b>로 바로 고칠 수 있습니다.
+        답을 요구하거나 틀린 답을 보내 보세요. 마음에 안 드는 답변은 <b>이 답변 다듬기</b>로 고칠 수 있습니다.
       </p>
 
       <div className={`tune-status ${currentId === null ? "idle" : inFoundation ? "down" : "on"}`} role="status" aria-live="polite">
@@ -260,11 +260,11 @@ export default function StudentTutorTuning({
         </span>
         <span className="tune-status-text">
           {currentId === null
-            ? "학생 메시지를 보내면 튜터가 어느 단계에 있는지 여기에 표시됩니다."
+            ? "메시지를 보내면 진행 단계가 여기에 표시돼요."
             : inFoundation
-              ? "학생이 막혀 더 쉬운 기초 질문으로 내려갔습니다. 답하면 본 개념으로 돌아옵니다."
+              ? "학생이 막혀 더 쉬운 기초 질문으로 내려갔어요. 답하면 본 개념으로 돌아와요."
               : lastTurn?.returned
-                ? "기초 질문을 마치고 본 개념으로 돌아왔습니다."
+                ? "기초 질문을 마치고 본 개념으로 돌아왔어요."
                 : stepName(currentId)}
         </span>
       </div>
@@ -468,7 +468,7 @@ export default function StudentTutorTuning({
           </div>
         </aside>
       </div>
-      <p className="hint mt-sm">대화는 이 브라우저에만 있고 저장하지 않습니다.</p>
+      <p className="hint mt-sm">대화는 이 브라우저에만 있고 저장하지 않아요.</p>
     </section>
   );
 }

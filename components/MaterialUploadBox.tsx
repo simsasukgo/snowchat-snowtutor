@@ -90,14 +90,14 @@ export default function MaterialUploadBox({ materials, onChange, sampleHint = ""
       Array.from(files).forEach((f) => body.append("files", f));
       const res = await fetch("/api/parse", { method: "POST", body, headers: { "x-access-code": accessCode() } });
       const data = (await res.json().catch(() => ({}))) as { materials?: Material[]; skipped?: string[]; error?: string };
-      if (!res.ok) throw new Error(data.error || "파일을 읽지 못했습니다.");
+      if (!res.ok) throw new Error(data.error || "파일을 읽지 못했어요.");
       const added = data.materials ?? [];
       onChange(mergeByName(materials, added));
       const dup = added.filter((m) => materials.some((x) => x.name === m.name)).map((m) => `${m.name}(이미 첨부됨)`);
       const skipped = [...(data.skipped ?? []), ...dup];
       if (skipped.length) setNotice(`제외: ${skipped.join(", ")}`);
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : "파일을 읽지 못했습니다.");
+      setNotice(e instanceof Error ? e.message : "파일을 읽지 못했어요.");
     } finally {
       setUploading(false);
     }
@@ -106,7 +106,7 @@ export default function MaterialUploadBox({ materials, onChange, sampleHint = ""
   const addSample = () => {
     const sample = SAMPLES.find((s) => s.test.test(sampleHint))!.material;
     if (materials.some((m) => m.name === sample.name)) {
-      setNotice(`${sample.name}은(는) 이미 첨부되어 있습니다.`);
+      setNotice(`${sample.name}은(는) 이미 첨부돼 있어요.`);
       return;
     }
     setNotice("");
