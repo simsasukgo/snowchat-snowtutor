@@ -24,6 +24,7 @@ import ClassReport from "@/components/ClassReport";
 import ExportModal from "@/components/ExportModal";
 import { BrandMark } from "@/components/BrandLogo";
 import MaterialUploadBox from "@/components/MaterialUploadBox";
+import SignedLearnLinkCard from "@/components/SignedLearnLinkCard";
 import StudioVerifyPanel from "@/components/StudioVerifyPanel";
 import StudioVisualGuide from "@/components/StudioVisualGuide";
 import StudentTutorTuning, { type TunedMsg } from "@/components/StudentTutorTuning";
@@ -1199,6 +1200,17 @@ export default function Page() {
                     <p className="hint">챗봇의 공개 링크와 아래 안내 문안을 과제 공지에 붙이세요.</p>
                     <pre className="mt-sm">{notice}</pre>
                     <div className="row end"><Copy text={notice} label="안내 문안 복사" onCopied={() => markDone("publish")} /></div>
+                    <div className="mt">
+                      <SignedLearnLinkCard
+                        chatbotId={active.built.studioChatbotId}
+                        title={active.title}
+                        courseName={active.courseName}
+                        problem={splitAnswerLines(active.form.problem).problem}
+                        isDemo={active.built.mock}
+                        demoKey={/분수|1\/2/.test(active.form.problem) ? "s8" : "s7"}
+                        onCopied={() => markDone("publish")}
+                      />
+                    </div>
                   </section>
                   <section className="card">
                     <h2>실제 챗봇 자동 검증</h2>

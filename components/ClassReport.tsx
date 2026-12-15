@@ -3,7 +3,8 @@
 // 수업 뒤 이해도 보고서: 학생이 낸 풀이 기록을 붙여 넣으면 개념별 막힘 비율을 코드로 셉니다.
 // 붙여 넣은 내용은 이 화면에서만 계산하고 저장하거나 모델에 보내지 않습니다.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, ArrowRight, ClipboardList, Download, FileDown, FileUp, Info, RotateCcw, ShieldAlert, ShieldCheck, Upload, Users } from "lucide-react";
+import { AlertCircle, ArrowRight, ClipboardList, Download, FileDown, FileUp, Info, RotateCcw, ShieldAlert, ShieldCheck, ShieldX, Upload, Users } from "lucide-react";
+import type { SignatureVerifySummary } from "@/lib/record-signature";
 import type { Material } from "@/lib/types";
 import { buildReteachWorksheetHtml, downloadText, openPrintHtml } from "@/lib/v6-export";
 import {
@@ -55,15 +56,53 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
   const [importNote, setImportNote] = useState("");
   const [importing, setImporting] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [sigSummary, setSigSummary] = useState<SignatureVerifySummary | null>(null);
+  const [sigBusy, setSigBusy] = useState(false);
   const records = useMemo(() => parseRecords(text), [text]);
   const report = useMemo(() => buildReport(records, steps), [records, steps]);
   const audit = useMemo(() => auditStudentRecords(records, steps), [records, steps]);
   const hasReport = report.students > 0;
+  const hasSignedTag = /\[검증코드:/.test(text);
   const onReportReadyRef = useRef(onReportReady);
   onReportReadyRef.current = onReportReady;
   useEffect(() => {
     onReportReadyRef.current?.(hasReport);
   }, [hasReport]);
+
+  // 풀이 기록에 [검증코드: ...]가 있으면 서버에서 Zero-DB HMAC 서명·변조·코드 중복을 실시간 확인합니다.
+  useEffect(() => {
+    if (!hasReport || !hasSignedTag) {
+      setSigSummary(null);
+      setSigBusy(false);
+      return;
+    }
+    const ctrl = new AbortController();
+    setSigBusy(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch("/api/verify-records", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-access-code": accessCode() },
+          body: JSON.stringify({ text }),
+          signal: ctrl.signal,
+        });
+        if (!res.ok) {
+          setSigSummary(null);
+          return;
+        }
+        const data = (await res.json()) as SignatureVerifySummary;
+        if (!ctrl.signal.aborted) setSigSummary(data);
+      } catch {
+        if (!ctrl.signal.aborted) setSigSummary(null);
+      } finally {
+        if (!ctrl.signal.aborted) setSigBusy(false);
+      }
+    }, 220);
+    return () => {
+      window.clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [text, hasReport, hasSignedTag]);
   // 기준을 넘은 개념이 없으면 막힘 비율이 높은 순으로 2개를 보강 대상으로 잡습니다.
   const targets = useMemo(
     () =>
@@ -247,6 +286,61 @@ export default function ClassReport({ title, courseName, steps, busy, onCreateFo
 
       {report.students > 0 && (
         <>
+          {hasSignedTag && (sigSummary || sigBusy) && (
+            <div
+              className={`cr-sig mt-sm ${
+                sigBusy
+                  ? "checking"
+                  : sigSummary && (sigSummary.tampered > 0 || sigSummary.duplicateCode > 0)
+                    ? "bad"
+                    : "ok"
+              }`}
+              role="status"
+            >
+              <div className="cr-audit-head">
+                {sigBusy ? (
+                  <Info size={15} {...ICON} />
+                ) : sigSummary && (sigSummary.tampered > 0 || sigSummary.duplicateCode > 0) ? (
+                  <ShieldX size={15} {...ICON} />
+                ) : (
+                  <ShieldCheck size={15} {...ICON} />
+                )}
+                <b>
+                  {sigBusy
+                    ? "HMAC 검증코드 확인 중…"
+                    : sigSummary && (sigSummary.tampered > 0 || sigSummary.duplicateCode > 0)
+                      ? `위변조·중복 서명 감지 (${sigSummary.tampered + sigSummary.duplicateCode}건)`
+                      : `서버 발급 HMAC 서명 검증 통과 (${sigSummary?.verified ?? 0}/${sigSummary?.total ?? 0}건 원본 확인)`}
+                </b>
+                {!sigBusy && sigSummary && (
+                  <span className="hint">
+                    {[
+                      sigSummary.verified > 0 && `원본 확인 ${sigSummary.verified}`,
+                      sigSummary.tampered > 0 && `서명 불일치(변조 의심) ${sigSummary.tampered}`,
+                      sigSummary.duplicateCode > 0 && `동일 코드 중복 ${sigSummary.duplicateCode}`,
+                      sigSummary.unsigned > 0 && `미서명(직접 제출) ${sigSummary.unsigned}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                )}
+              </div>
+              {!sigBusy && sigSummary && (sigSummary.tampered > 0 || sigSummary.duplicateCode > 0) && (
+                <details className="cr-audit-list" open>
+                  <summary>
+                    서명 이상 항목 ({sigSummary.entries.filter((e) => e.status === "tampered" || e.status === "duplicate_code").length}건)
+                  </summary>
+                  <ul>
+                    {sigSummary.entries
+                      .filter((e) => e.status === "tampered" || e.status === "duplicate_code")
+                      .map((entry) => (
+                        <li key={`${entry.studentIndex}-${entry.status}`}>{entry.detail}</li>
+                      ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+          )}
           <div className={`cr-audit mt-sm ${audit.totalFlags > 0 ? "warn" : "ok"}`} role="status">
             <div className="cr-audit-head">
               {audit.totalFlags > 0 ? <ShieldAlert size={15} {...ICON} /> : <ShieldCheck size={15} {...ICON} />}
@@ -395,6 +489,10 @@ const REPORT_CSS = `
 #report .cr-audit { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); font-size: 13px; }
 #report .cr-audit.ok { background: #F1F8F4; border-color: #C7E6D3; color: #1B5E3A; }
 #report .cr-audit.warn { background: #FFF8EB; border-color: #F3D19C; color: #8A4B08; }
+#report .cr-sig { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); font-size: 13px; }
+#report .cr-sig.ok { background: #EDF6FF; border-color: #B9D4F5; color: #1B3B7A; }
+#report .cr-sig.checking { background: #F5F7FA; border-color: var(--line); color: var(--muted); }
+#report .cr-sig.bad { background: #FEF2F2; border-color: #F6B8B8; color: #9B1C1C; }
 #report .cr-audit-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 #report .cr-audit-head .hint { margin: 0; color: inherit; opacity: 0.85; font-size: 12px; }
 #report .cr-audit-list { margin-top: 8px; }
