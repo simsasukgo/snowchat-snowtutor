@@ -306,8 +306,12 @@ label.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
 .step-btn .step-txt strong { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .step-btn .step-txt small { font-size: 11px; font-weight: 500; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .step-btn .short-label { display: none; }
-.step-btn.done .step-ico { background: var(--brand-soft); color: var(--brand); }
-.step-btn.on { color: var(--ink); font-weight: 800; }
+.step-btn.ready .step-ico { background: #fff; border: 1.5px solid #B9C8E6; color: var(--brand); }
+.step-btn.done .step-ico { background: var(--pass-soft); border: 1.5px solid #B7E4C7; color: var(--pass); }
+.step-btn.on { background: var(--brand-soft); color: var(--brand); font-weight: 800; }
+.studio-link { text-decoration: none; }
+.sugg-copy-list { display: flex; flex-direction: column; gap: 8px; }
+.sugg-copy-text { flex: 1; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 14px; color: var(--ink); }
 .stage-position { display: flex; gap: 12px; margin: 18px 0 8px; align-items: baseline; color: var(--muted); font-size: 13px; }
 .stage-position span:first-child { color: var(--brand); font-weight: 700; }
 .stage-position strong { color: var(--ink); }

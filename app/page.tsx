@@ -10,6 +10,7 @@ import {
   CircleHelp,
   ChevronRight,
   Copy as CopyIcon,
+  ExternalLink,
   FileCheck2,
   FileDown,
   Layers,
@@ -89,7 +90,7 @@ async function post<T>(url: string, body: unknown, retried = false): Promise<T> 
   return data as T;
 }
 
-function Copy({ text, label = "복사" }: { text: string; label?: string }) {
+function Copy({ text, label = "복사", onCopied }: { text: string; label?: string; onCopied?: () => void }) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -97,6 +98,7 @@ function Copy({ text, label = "복사" }: { text: string; label?: string }) {
       className="ghost ico-btn"
       onClick={async () => {
         await navigator.clipboard.writeText(text);
+        onCopied?.();
         setDone(true);
         setTimeout(() => setDone(false), 1500);
       }}
@@ -146,6 +148,16 @@ export default function Page() {
   // 처음 쓰는 사람에게만 사용 안내를 펼쳐 둡니다. 닫으면 이 브라우저에 기억합니다.
   const [guideOpen, setGuideOpen] = useState(false);
   const [storageError, setStorageError] = useState(false);
+  // 실제 행동 기반 단계 완료 기록(프로젝트별): 탭 클릭만으로는 체크되지 않고 실제 수행 시에만 체크됩니다.
+  const [completedByProject, setCompletedByProject] = useState<Record<string, Partial<Record<ResultTab, boolean>>>>({});
+  const markDone = (step: ResultTab, val = true, targetId = activeId) => {
+    if (!targetId) return;
+    setCompletedByProject((prev) => {
+      const cur = prev[targetId] ?? {};
+      if (cur[step] === val) return prev;
+      return { ...prev, [targetId]: { ...cur, [step]: val } };
+    });
+  };
 
   useEffect(() => {
     const lib = loadLibrary();
@@ -448,6 +460,7 @@ export default function Page() {
     if (!active || busy) return;
     const updated = pushVersionSnapshot(active, { ...active.built, criteria }, "교수자 채점 기준 수정");
     setProjects((prev) => upsertProject(prev, updated));
+    markDone("plan", true, active.id);
     setReviseNote("채점 기준을 새 버전에 반영했습니다. 학생용 지침과 대화는 그대로 유지됩니다.");
   };
 
@@ -472,6 +485,7 @@ export default function Page() {
       const updated = pushVersionSnapshot(active, nextBuilt, "선수 개념 단계 직접 편집", res.session);
       setChat([]);
       setProjects((prev) => upsertProject(prev, updated));
+      markDone("plan", true, active.id);
       setReviseNote("수정한 선수 개념 단계가 시스템 프롬프트와 새 버전에 반영됐어요.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "단계 저장에 실패했어요.");
@@ -539,6 +553,7 @@ export default function Page() {
     try {
       await applyFeedbackToProject(active, reqText.trim(), "수정 요청");
       setChat([]);
+      markDone("plan", true, active.id);
       setReviseNote(`수정 요청을 반영해 새 버전으로 저장했습니다: "${reqText.trim()}"`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "수정 반영에 실패했어요.");
@@ -566,6 +581,7 @@ export default function Page() {
           mockPlan: active.built.mock ? active.built.plans[0] : undefined },
       });
       setChat([...nextChat, { role: "assistant", content: answer }]);
+      markDone("try", true, active.id);
     } catch (e) {
       setChat(chat);
       setError(e instanceof Error ? e.message : "오류가 났어요.");
@@ -640,12 +656,14 @@ export default function Page() {
 
   const quickProfessorPdf = () => {
     if (!exportPayload) return;
+    markDone("publish");
     const ok = openPrintHtml(buildProfessorDesignHtml(exportPayload, DEFAULT_V6_EXPORT_SECTIONS));
     if (!ok) setExportOpen(true);
   };
 
   const quickStudentPdf = () => {
     if (!exportPayload) return;
+    markDone("publish");
     const ok = openPrintHtml(buildStudentGuideHtml(exportPayload));
     if (!ok) setExportOpen(true);
   };
@@ -683,6 +701,12 @@ export default function Page() {
     { key: "report", label: "수업 후 피드백", short: "피드백", meta: "학급 분석·보강" },
   ];
   const currentIndex = railSteps.findIndex((s) => s.key === currentStep);
+  const doneMap = activeId ? (completedByProject[activeId] ?? {}) : {};
+  const isStepDone = (key: StepKey) => {
+    if (key === "input") return hasBuiltTutor;
+    if (key === "try") return chat.length > 0 || !!doneMap.try;
+    return !!doneMap[key];
+  };
 
   return (
     <div className="app-shell">
@@ -747,7 +771,8 @@ export default function Page() {
           <nav className="step-rail" aria-label="튜터 제작 5단계">
             {railSteps.map((s, idx) => {
               const isOn = currentStep === s.key;
-              const isPast = idx < currentIndex;
+              const isDisabled = !!busy || (s.key !== "input" && !hasBuiltTutor);
+              const isDone = !isDisabled && isStepDone(s.key);
               return (
                 <Fragment key={s.key}>
                   {idx > 0 && (
@@ -757,13 +782,13 @@ export default function Page() {
                   )}
                   <button
                     type="button"
-                    className={`step-btn${isOn ? " on" : ""}${isPast ? " done" : ""}`}
-                    disabled={!!busy || (s.key !== "input" && !hasBuiltTutor)}
-                    aria-label={`${idx + 1}. ${s.label}`}
+                    className={`step-btn${isOn ? " on" : isDone ? " done" : !isDisabled ? " ready" : ""}`}
+                    disabled={isDisabled}
+                    aria-label={`${idx + 1}. ${s.label}${isDone ? " (완료)" : ""}`}
                     aria-current={isOn ? "step" : undefined}
                     onClick={() => goStep(s.key)}
                   >
-                    <span className="step-ico">{isPast ? <Check size={15} strokeWidth={3} /> : idx + 1}</span>
+                    <span className="step-ico">{!isOn && isDone ? <Check size={14} strokeWidth={2.8} /> : idx + 1}</span>
                     <span className="step-txt">
                       <strong className="long-label">{s.label}</strong>
                       <strong className="short-label">{s.short}</strong>
@@ -1066,7 +1091,14 @@ export default function Page() {
                       <ArrowLeft size={15} strokeWidth={1.85} />
                       <span>이전: 과제 입력 고치기</span>
                     </button>
-                    <button type="button" className="primary ico-btn" onClick={() => goTab("try")}>
+                    <button
+                      type="button"
+                      className="primary ico-btn"
+                      onClick={() => {
+                        markDone("plan");
+                        goTab("try");
+                      }}
+                    >
                       <span>다음: 학생 미리보기</span>
                       <ArrowRight size={15} strokeWidth={1.85} />
                     </button>
@@ -1107,19 +1139,50 @@ export default function Page() {
                   <section className="card" id="publish">
                     <p className="who">교수자 · 배포 준비</p>
                     <h2>SNOWCHAT에 올리고 PDF로 저장하기</h2>
-                    <p className="hint">스튜디오 › 새 챗봇 › 직접 만들기에 아래 1·2번을 붙여 넣으세요. 저장하고 테스트한 뒤 학생에게 링크를 공유하면 배포돼요.</p>
-                    {[
-                      [1, "프롬프트 (동작 탭)", active.built.systemPrompt],
-                      [2, "추천 질문 (프로필 탭, 한 줄에 하나)", active.built.suggested.join("\n")],
-                    ].map(([num, k, v]) => (
-                      <div key={String(num)} className="row between copyrow mt">
-                        <pre className="clip">
-                          <span className="num-pill">{num}</span>
-                          <b>{k}</b>{"\n"}{v}
-                        </pre>
-                        <Copy text={String(v)} />
+                    <p className="hint">
+                      아래 버튼으로 새 챗봇 화면을 연 뒤 가운데 <b>+ 직접 만들기</b>를 누르고, 1·2번을 각 탭에 붙여 넣어 저장하세요.
+                    </p>
+                    <div className="row gap mt-sm" style={{ alignItems: "center" }}>
+                      <a
+                        href="https://sookmyung.factchat.bot/dashboard/studio/create"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="chip strong ico-btn studio-link"
+                        onClick={() => markDone("publish")}
+                      >
+                        <ExternalLink size={14} strokeWidth={1.9} />
+                        <span>SNOWCHAT 새 챗봇 만들기 열기 (새 탭)</span>
+                      </a>
+                      <span className="hint">순서: + 직접 만들기 → 동작 탭(1번) · 프로필 탭(2번) 저장 → 공유 탭 링크 복사</span>
+                    </div>
+                    <div className="field mt">
+                      <div className="publish-head">
+                        <span className="num-pill">1</span>
+                        <b>시스템 프롬프트 → SNOWCHAT [동작] 탭의 프롬프트 칸</b>
                       </div>
-                    ))}
+                      <p className="hint" style={{ color: "#9A3412" }}>
+                        주의: [프로필] 탭의 소개/설명 칸에 넣으면 학생이 &lsquo;더보기&rsquo;로 정답과 단계표를 볼 수 있어요. 반드시 <b>[동작] 탭</b>에만 붙여 넣으세요.
+                      </p>
+                      <div className="row between copyrow mt-sm">
+                        <pre className="clip">{active.built.systemPrompt}</pre>
+                        <Copy text={active.built.systemPrompt} label="프롬프트 복사" onCopied={() => markDone("publish")} />
+                      </div>
+                    </div>
+                    <div className="field mt">
+                      <div className="publish-head">
+                        <span className="num-pill">2</span>
+                        <b>추천 질문 → SNOWCHAT [프로필] 탭에 하나씩 추가</b>
+                      </div>
+                      <p className="hint">한꺼번에 붙여 넣으면 한 버튼으로 합쳐져요. 아래 질문을 <b>하나씩 복사</b>해서 각각 추가하세요.</p>
+                      <div className="sugg-copy-list mt-sm">
+                        {active.built.suggested.map((q, idx) => (
+                          <div key={`${idx}-${q}`} className="row between copyrow" style={{ alignItems: "center" }}>
+                            <span className="sugg-copy-text">{q}</span>
+                            <Copy text={q} label="복사" onCopied={() => markDone("publish")} />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                     <div className="field mt">
                       <div className="publish-head">
                         <span className="num-pill">3</span>
@@ -1127,7 +1190,7 @@ export default function Page() {
                       </div>
                       <p className="hint">챗봇의 공개 링크와 아래 안내 문안을 과제 공지에 붙이세요.</p>
                       <pre>{notice}</pre>
-                      <div className="row end"><Copy text={notice} label="학생 안내 문안 복사" /></div>
+                      <div className="row end"><Copy text={notice} label="학생 안내 문안 복사" onCopied={() => markDone("publish")} /></div>
                     </div>
                     <div className="field pdf-callout mt">
                       <div className="publish-head">
@@ -1136,7 +1199,14 @@ export default function Page() {
                       </div>
                       <p className="hint">교수자용 설계서와 학생용 가이드를 A4 PDF로 저장해요.</p>
                       <div className="row gap mt-sm">
-                        <button type="button" className="primary ico-btn" onClick={() => setExportOpen(true)}>
+                        <button
+                          type="button"
+                          className="primary ico-btn"
+                          onClick={() => {
+                            markDone("publish");
+                            setExportOpen(true);
+                          }}
+                        >
                           <FileDown size={15} strokeWidth={1.85} />
                           <span>PDF 미리보고 저장</span>
                         </button>
@@ -1173,6 +1243,7 @@ export default function Page() {
                   steps={plan.steps}
                   busy={busy}
                   onCreateFollowupTutor={handleCreateFollowupTutor}
+                  onReportReady={(ready) => markDone("report", ready)}
                 />
                 <div className="step-footer">
                   <button type="button" className="ghost ico-btn" onClick={() => goTab("publish")}>

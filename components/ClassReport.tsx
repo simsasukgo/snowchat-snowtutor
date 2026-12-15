@@ -2,7 +2,7 @@
 
 // 수업 뒤 이해도 보고서: 학생이 낸 풀이 기록을 붙여 넣으면 개념별 막힘 비율을 코드로 셉니다.
 // 붙여 넣은 내용은 이 화면에서만 계산하고 저장하거나 모델에 보내지 않습니다.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ArrowRight, Check, ClipboardList, Copy, Download, FileDown, FileUp, Info, RotateCcw, Users } from "lucide-react";
 import { buildReteachWorksheetHtml, downloadText, openPrintHtml } from "@/lib/v6-export";
 import {
@@ -30,18 +30,25 @@ export type ClassReportProps = {
   steps: PlanStep[];
   busy?: string;
   onCreateFollowupTutor?: (targets: StepStat[]) => void;
+  onReportReady?: (ready: boolean) => void;
 };
 
 const SAMPLE_COUNT = 20;
 const ICON = { strokeWidth: 1.85, "aria-hidden": true } as const;
 
-export default function ClassReport({ title, courseName, steps, busy, onCreateFollowupTutor, previewRecord }: ClassReportProps) {
+export default function ClassReport({ title, courseName, steps, busy, onCreateFollowupTutor, previewRecord, onReportReady }: ClassReportProps) {
   const [text, setText] = useState("");
   const [demoMode, setDemoMode] = useState<false | "class" | "preview">(false);
   const source = demoMode === "class" ? `시연용 가상 학급 ${SAMPLE_COUNT}명` : demoMode === "preview" ? "학생 미리보기 1건" : "";
   const [printNote, setPrintNote] = useState("");
   const [copied, setCopied] = useState(false);
   const report = useMemo(() => buildReport(parseRecords(text), steps), [text, steps]);
+  const hasReport = report.students > 0;
+  const onReportReadyRef = useRef(onReportReady);
+  onReportReadyRef.current = onReportReady;
+  useEffect(() => {
+    onReportReadyRef.current?.(hasReport);
+  }, [hasReport]);
   // 기준을 넘은 개념이 없으면 막힘 비율이 높은 순으로 2개를 보강 대상으로 잡습니다.
   const targets = useMemo(
     () =>

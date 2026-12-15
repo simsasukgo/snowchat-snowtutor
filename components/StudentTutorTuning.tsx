@@ -522,7 +522,7 @@ const TUNING_CSS = `
 }
 @media (max-width: 960px) { .tuning-layout { grid-template-columns: 1fr; } }
 .tuning-chat { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; height: 580px; background: #fff; min-width: 0; }
-.tune-version { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--brand); color: #fff; }
+.chathead .tune-version, .tune-version { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--brand); color: #fff; }
 .tune-turn { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .tune-turn .bubble { max-width: 86%; }
 .tune-meta { display: flex; gap: 10px; align-items: center; padding-left: 4px; }
