@@ -271,6 +271,7 @@ export default function Page() {
           return uploadAssignmentFile(files, true);
         }
       }
+      if (res.status === 413) throw new Error("배포 환경에서는 파일 합계 4MB까지 올릴 수 있습니다. 더 작은 파일로 나눠 올려 주세요.");
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `파일 읽기 실패 (${res.status})`);
       const mats = (data.materials ?? []) as Material[];
