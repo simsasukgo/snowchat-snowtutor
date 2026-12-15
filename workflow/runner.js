@@ -8,7 +8,7 @@ const path = require('path');
 const { callModel, callChatbot, jsonOf, MODELS, hasKey } = require('./llm');
 const { checkGuardrail } = require('./guardrail');
 const { CLASSIFY, CATEGORIES, P1, P5, P6, END, confirmReply } = require('./prompts');
-const { assembleBundle, extractSystemPrompt, validateBundle, validateStepPlan, remainingLine } = require('./assemble');
+const { assembleBundle, extractSystemPrompt, restoreSourceLines, validateBundle, validateStepPlan, remainingLine } = require('./assemble');
 const { fillTemplate } = require('./template');
 const { same, nums, labels, letters, vertexOrder, mainAnswer } = require('./values');
 const { normalizeMaterials, retrieveRelevantPages, verifyStepSources, enrichMockPlanWithSources } = require('./materials');
@@ -228,7 +228,9 @@ function createRunner(opts = {}) {
     // C-1 (나): 남은 문제가 있으면 안내 줄이 꼭 들어가게 한다(P5가 빠뜨린 경우 보충).
     const rest = remainingLine(intentConfig);
     if (rest && !text.includes('남은 문제')) text = `${text}\n\n${rest}`;
-    const systemPrompt = extractSystemPrompt(text) || reference.system_prompt;
+    const extracted = extractSystemPrompt(text) || reference.system_prompt;
+    const systemPrompt = source === 'P5' ? restoreSourceLines(extracted, plans) : extracted;
+    if (systemPrompt !== extracted) text = text.replace(extracted, () => systemPrompt);
     const validation = validateBundle(systemPrompt, intentConfig, plans, { questions: reference.recommended_questions });
     return { text, system_prompt: systemPrompt, reference, validation, source };
   }
