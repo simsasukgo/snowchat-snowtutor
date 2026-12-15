@@ -88,7 +88,18 @@ export default function MaterialUploadBox({ materials, onChange, sampleHint = ""
     try {
       const body = new FormData();
       Array.from(files).forEach((f) => body.append("files", f));
-      const res = await fetch("/api/parse", { method: "POST", body, headers: { "x-access-code": accessCode() } });
+      const send = () => fetch("/api/parse", { method: "POST", body, headers: { "x-access-code": accessCode() } });
+      let res = await send();
+      if (res.status === 401) {
+        const input = window.prompt("접속 코드를 입력해 주세요.");
+        if (input) {
+          try {
+            localStorage.setItem("tutorlab-code", input.trim());
+          } catch {}
+          res = await send();
+        }
+      }
+      if (res.status === 413) throw new Error("배포 환경에서는 파일 합계 4MB까지 올릴 수 있습니다. 더 작은 파일로 나눠 올려 주세요.");
       const data = (await res.json().catch(() => ({}))) as { materials?: Material[]; skipped?: string[]; error?: string };
       if (!res.ok) throw new Error(data.error || "파일을 읽지 못했습니다.");
       const added = data.materials ?? [];
