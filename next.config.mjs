@@ -4,7 +4,6 @@ const nextConfig = {
   // 배포 번들에서 빠지므로 직접 포함시킨다.
   outputFileTracingIncludes: {
     "/api/workflow": ["./workflow/*.js", "./agent/p234.js", "./tutor/template.js", "./samples/*.json"],
-    "/api/learn": ["./workflow/*.js", "./agent/p234.js", "./tutor/template.js", "./samples/*.json"],
   },
 };
 
