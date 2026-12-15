@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { CHECKERS, checkCounterexample } from "@/lib/checkers";
 import { checkGuardrail } from "@/lib/guardrail";
+import { mockPlanTutor } from "@/lib/mock-tutor";
+import type { Plan } from "@/lib/v6-types";
 import { chat, chatbotChat, chatJson, isMock, MODEL_DEEP, MODEL_FAST } from "@/lib/llm";
-import { checkSources } from "@/lib/materials";
+import { checkSources, citeByStep } from "@/lib/materials";
 import { mockDesign, mockExtract, mockJudge, mockRevise, mockTestset, mockTutor } from "@/lib/mock";
 import {
   DESIGN_SYSTEM,
@@ -221,8 +223,16 @@ export async function POST(req: Request) {
 
     // A4 가상 튜터: 시스템 프롬프트·지식 파일·대화만 받는다. 기대 판정은 받지 않는다.
     if (step === "tutor") {
-      const { systemPrompt, messages, materials, referenceSolution } = payload as { systemPrompt: string; messages: Msg[]; materials?: Material[]; referenceSolution?: string };
+      const { systemPrompt, messages, materials, referenceSolution, mockPlan } = payload as {
+        systemPrompt: string; messages: Msg[]; materials?: Material[]; referenceSolution?: string; mockPlan?: Plan;
+      };
       const query = messages.filter((m) => m.role === "user").map((m) => m.content).join("\n");
+      const blocked = checkGuardrail(query);
+      if (blocked.length) return NextResponse.json({ blocked }, { status: 422 });
+      if (mockPlan) return NextResponse.json({ answer: mockPlanTutor(mockPlan, messages), mock: true });
+      if (mock && systemPrompt.includes("[문제와 단계표]")) {
+        return NextResponse.json({ error: "실제 튜터 연결을 확인하거나 퀵소트 모의 수업을 시작해 주세요." }, { status: 409 });
+      }
       const answer = mock
         ? mockTutor(systemPrompt, messages)
         : await chat({
@@ -231,7 +241,7 @@ export async function POST(req: Request) {
             temperature: 0.3,
             messages: [{ role: "system", content: tutorSystem(systemPrompt, materials ?? [], query, referenceSolution) }, ...messages],
           });
-      return NextResponse.json({ answer });
+      return NextResponse.json({ answer: materials?.length ? citeByStep(answer, systemPrompt) : answer });
     }
 
     // 연결 검증: 스튜디오에 실제로 만든 과목 튜터를 SNOWCHAT 챗봇 API로 호출한다.

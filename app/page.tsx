@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  BarChart3,
   Check,
   CheckCircle2,
   CircleHelp,
@@ -13,13 +12,10 @@ import {
   Copy as CopyIcon,
   FileCheck2,
   FileDown,
-  FileText,
   Layers,
   Loader2,
-  MessageSquare,
   Printer,
   Send,
-  Share2,
   SlidersHorizontal,
   Upload,
   X,
@@ -56,6 +52,7 @@ import {
   type Built,
   type Form,
   type PlanStep,
+  type TeacherCriterion,
   type V6TutorProject,
 } from "@/lib/v6-types";
 
@@ -132,6 +129,7 @@ export default function Page() {
   const [resultTab, setResultTab] = useState<ResultTab>("plan");
   const [form, setForm] = useState<Form>(EMPTY_FORM);
   const [pendingSession, setPendingSession] = useState<unknown>(null);
+  const [pendingDemo, setPendingDemo] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const [reply, setReply] = useState("");
   const [chat, setChat] = useState<TunedMsg[]>([]);
@@ -147,6 +145,7 @@ export default function Page() {
   const [hydrated, setHydrated] = useState(false);
   // 처음 쓰는 사람에게만 사용 안내를 펼쳐 둡니다. 닫으면 이 브라우저에 기억합니다.
   const [guideOpen, setGuideOpen] = useState(false);
+  const [storageError, setStorageError] = useState(false);
 
   useEffect(() => {
     const lib = loadLibrary();
@@ -185,7 +184,7 @@ export default function Page() {
 
   useEffect(() => {
     if (!hydrated) return;
-    saveLibrary(projects);
+    setStorageError(!saveLibrary(projects));
   }, [projects, hydrated]);
 
   useEffect(() => {
@@ -226,7 +225,7 @@ export default function Page() {
   };
 
   // 1. 워크플로우 실행 (새 튜터 생성 or 정답 확인 이어가기)
-  async function runWorkflow(message: string, prevSession: unknown, overrideForm?: Form) {
+  async function runWorkflow(message: string, prevSession: unknown, overrideForm?: Form, demo = false) {
     const activeForm = overrideForm ?? form;
     setBusy("만드는 중");
     setError("");
@@ -234,7 +233,9 @@ export default function Page() {
     setView("progress");
     try {
       const r = await post<WfRes>("/api/workflow", {
+        demo,
         message,
+        problemText: prevSession ? undefined : activeForm.problem,
         session: prevSession,
         classScope: prevSession ? undefined : activeForm.scope,
         materials: prevSession ? undefined : (activeForm.materials ?? []),
@@ -246,16 +247,16 @@ export default function Page() {
           checks: r.checks,
           systemPrompt: r.systemPrompt,
           suggested: r.suggested,
-          course: typeof r.course === "string"
-            ? (r.course || activeForm.course.trim() || activeForm.title)
-            : (r.course?.name || activeForm.course.trim() || activeForm.title),
+          course: (r.mock && activeForm.course.trim()) ||
+            (typeof r.course === "string" ? r.course : r.course?.name) || activeForm.course.trim() || activeForm.title,
           mock: r.mock,
           extraRules: [],
           notice: V6_NOTICE,
           sourceAudit: r.sourceAudit ?? null,
           qualityReport: r.qualityReport ?? null,
         };
-        const created = createProject({ form: activeForm, built: nextBuilt, session: r.session, note: overrideForm ? "학급 막힘 보강 튜터" : "선수 개념 생성" });
+        const note = overrideForm && activeForm.title.includes("보강 튜터") ? "학급 막힘 보강 튜터" : r.mock ? "모의 체험" : "선수 개념 생성";
+        const created = createProject({ form: activeForm, built: nextBuilt, session: r.session, note });
         setProjects((prev) => upsertProject(prev, created));
         setActiveId(created.id);
         setChat([]);
@@ -263,6 +264,7 @@ export default function Page() {
         setView("result");
         window.scrollTo({ top: 0 });
       } else if (r.outcome === "confirm" || r.outcome === "asked") {
+        setPendingDemo(r.mock);
         setConfirmText(r.reply);
         setReply("");
         setView("confirm");
@@ -276,6 +278,17 @@ export default function Page() {
       setBusy("");
     }
   }
+
+  const startDemo = () => {
+    const sample = SAMPLES[0];
+    const demoForm = {
+      ...EMPTY_FORM, title: "퀵소트 첫 분할", course: "자료구조",
+      problem: sample.input.problem, answer: sample.answer ?? "", confusing: sample.input.commonMistakes,
+    };
+    setForm(demoForm);
+    setUploadedFile(null);
+    void runWorkflow(professorMessage(demoForm), null, demoForm, true);
+  };
 
   // 과제 안내 파일(PDF·TXT·MD) 업로드 → /api/parse로 텍스트 추출 후 과제명·문항 자동 채우기
   async function uploadAssignmentFile(files: FileList | null, retried = false) {
@@ -300,6 +313,7 @@ export default function Page() {
           return uploadAssignmentFile(files, true);
         }
       }
+      if (res.status === 413) throw new Error("배포 환경에서는 파일 합계 4MB까지 올릴 수 있습니다. 더 작은 파일로 나눠 올려 주세요.");
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `파일 읽기 실패 (${res.status})`);
       const mats = (data.materials ?? []) as Material[];
@@ -341,6 +355,8 @@ export default function Page() {
 
   // 2. 보관함 조작
   const handleCreateNew = () => {
+    setActiveId(null);
+    setChat([]);
     setForm(EMPTY_FORM);
     setPendingSession(null);
     setUploadedFile(null);
@@ -420,10 +436,19 @@ export default function Page() {
     const target = projects.find((p) => p.id === projectId);
     if (!target) return;
     const restored = restoreVersion(target, snapshotId);
+    setActiveId(restored.id);
+    setChat([]);
     setProjects((prev) => upsertProject(prev, restored));
     setForm(restored.form);
     const snap = target.history.find((h) => h.id === snapshotId);
     setReviseNote(snap ? `${snap.version} 버전으로 되돌렸어요.` : "선택한 버전으로 되돌렸어요.");
+  };
+
+  const handleSaveCriteria = (criteria: TeacherCriterion[]) => {
+    if (!active || busy) return;
+    const updated = pushVersionSnapshot(active, { ...active.built, criteria }, "교수자 채점 기준 수정");
+    setProjects((prev) => upsertProject(prev, updated));
+    setReviseNote("채점 기준을 새 버전에 반영했습니다. 학생용 지침과 대화는 그대로 유지됩니다.");
   };
 
   // 3. 선수 개념 단계 직접 편집 → /api/workflow(action: reassemble)로 공식 템플릿 재조립 + 버전업
@@ -445,6 +470,7 @@ export default function Page() {
       });
       const nextBuilt: Built = { ...active.built, plans: nextPlans, systemPrompt: res.systemPrompt };
       const updated = pushVersionSnapshot(active, nextBuilt, "선수 개념 단계 직접 편집", res.session);
+      setChat([]);
       setProjects((prev) => upsertProject(prev, updated));
       setReviseNote("수정한 선수 개념 단계가 시스템 프롬프트와 새 버전에 반영됐어요.");
     } catch (e) {
@@ -466,7 +492,7 @@ export default function Page() {
     // 기존 workflow 세션이 있으면 P6 수정 노드를 호출해 단계표·지침을 함께 갱신한다.
     if (target.session) {
       try {
-        const wfRes = await post<WfRes>("/api/workflow", { message: feedback, session: target.session });
+        const wfRes = await post<WfRes>("/api/workflow", { message: feedback, session: target.session, demo: target.built.mock });
         if (wfRes.outcome === "revised" || wfRes.outcome === "bundle") {
           nextPlans = wfRes.plans.length ? wfRes.plans : nextPlans;
           nextChecks = wfRes.checks.length ? wfRes.checks : nextChecks;
@@ -512,6 +538,7 @@ export default function Page() {
     setError("");
     try {
       await applyFeedbackToProject(active, reqText.trim(), "수정 요청");
+      setChat([]);
       setReviseNote(`수정 요청을 반영해 새 버전으로 저장했습니다: "${reqText.trim()}"`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "수정 반영에 실패했어요.");
@@ -523,6 +550,10 @@ export default function Page() {
   // 5. 학생 체험 대화 전송
   const handleSendMessage = async (text: string) => {
     if (!text.trim() || !active) return;
+    if (checkGuardrail(text).length) {
+      setError("개인정보를 지운 후 다시 입력해 주세요.");
+      return;
+    }
     setBusy("튜터가 답하는 중");
     setError("");
     const nextChat: TunedMsg[] = [...chat, { role: "user", content: text.trim() }];
@@ -531,10 +562,12 @@ export default function Page() {
       const apiMsgs: Msg[] = nextChat.map(({ role, content }) => ({ role, content }));
       const { answer } = await post<{ answer: string }>("/api/llm", {
         step: "tutor",
-        payload: { systemPrompt: active.built.systemPrompt, messages: apiMsgs, materials: active.form.materials ?? [], referenceSolution: "" },
+        payload: { systemPrompt: active.built.systemPrompt, messages: apiMsgs, materials: active.form.materials ?? [], referenceSolution: "",
+          mockPlan: active.built.mock ? active.built.plans[0] : undefined },
       });
       setChat([...nextChat, { role: "assistant", content: answer }]);
     } catch (e) {
+      setChat(chat);
       setError(e instanceof Error ? e.message : "오류가 났어요.");
     } finally {
       setBusy("");
@@ -560,7 +593,8 @@ export default function Page() {
         contextBefore.length > 0 ? contextBefore : [{ role: "user", content: studentMessage }];
       const { answer } = await post<{ answer: string }>("/api/llm", {
         step: "tutor",
-        payload: { systemPrompt: updated.built.systemPrompt, messages: messagesForRetry, materials: updated.form.materials ?? [], referenceSolution: "" },
+        payload: { systemPrompt: updated.built.systemPrompt, messages: messagesForRetry, materials: updated.form.materials ?? [], referenceSolution: "",
+          mockPlan: updated.built.mock ? updated.built.plans[0] : undefined },
       });
       setChat((prev) =>
         prev.map((m, idx) =>
@@ -581,10 +615,8 @@ export default function Page() {
   const handleCreateFollowupTutor = async (targets: StepStat[]) => {
     if (!active || !targets.length || busy) return;
     const focusConcepts = targets.map((t) => t.concept).join(", ");
-    const wrongSummary = targets
-      .flatMap((t) => t.wrongAnswers.map((w) => `${t.concept}: "${w.answer}"`))
-      .slice(0, 4)
-      .join(" / ");
+    // 개별 학생이 입력한 원문은 새 프로젝트나 모델로 넘기지 않는다.
+    const summary = targets.map((t) => `${t.concept} 응답 ${t.attempted}명 중 ${t.helped + t.failed}명 지원 필요`).join(", ");
     const followupForm: Form = {
       title: `${active.title} — 보강 튜터 (${focusConcepts})`,
       course: active.form.course || "",
@@ -595,7 +627,7 @@ export default function Page() {
       answer: active.form.answer,
       confusing: [
         `수업 뒤 학생들이 많이 막힌 개념은 ${focusConcepts}. 이 개념을 먼저 확인해 주세요`,
-        wrongSummary && `나온 오답: ${wrongSummary}`,
+        summary,
         active.form.confusing.trim(),
       ]
         .filter(Boolean)
@@ -603,7 +635,7 @@ export default function Page() {
       revealAfter: active.form.revealAfter,
     };
     setForm(followupForm);
-    await runWorkflow(professorMessage(followupForm), null, followupForm);
+    await runWorkflow(professorMessage(followupForm), null, followupForm, active.built.mock);
   };
 
   const quickProfessorPdf = () => {
@@ -619,6 +651,10 @@ export default function Page() {
   };
 
   const plan = active?.built.plans[0];
+  const lastReply = chat.at(-1);
+  const previewRecord = lastReply?.role === "assistant"
+    ? lastReply.content.match(/^\|[^\n]*단계[^\n]*판정[^\n]*\|(?:\r?\n\|[^\n]+\|)+/m)?.[0]
+    : undefined;
   const check = active?.built.checks.find((c) => c.no === plan?.no);
   const notice = active?.built.notice?.trim() || V6_NOTICE;
   const hasBuiltTutor = Boolean(active && plan);
@@ -639,48 +675,14 @@ export default function Page() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const railSteps: { key: StepKey; label: string; meta: string; Icon: typeof FileText; disabled: boolean; done: boolean }[] = [
-    {
-      key: "input",
-      label: "과제 입력",
-      meta: form.materials?.length ? `자료 ${form.materials.length}건` : hasBuiltTutor ? "수정 가능" : "1단계",
-      Icon: FileText,
-      disabled: !!busy,
-      done: hasBuiltTutor && currentStep !== "input",
-    },
-    {
-      key: "plan",
-      label: "개념 설계",
-      meta: plan ? `${plan.steps.length}단계` : "대기",
-      Icon: Layers,
-      disabled: !hasBuiltTutor || !!busy,
-      done: false,
-    },
-    {
-      key: "try",
-      label: "학생 체험",
-      meta: chat.length ? `${Math.ceil(chat.length / 2)}턴` : "미리보기",
-      Icon: MessageSquare,
-      disabled: !hasBuiltTutor || !!busy,
-      done: false,
-    },
-    {
-      key: "publish",
-      label: "배포 · PDF",
-      meta: "복사·저장",
-      Icon: Share2,
-      disabled: !hasBuiltTutor || !!busy,
-      done: false,
-    },
-    {
-      key: "report",
-      label: "학급 분석",
-      meta: "이해도·보강",
-      Icon: BarChart3,
-      disabled: !hasBuiltTutor || !!busy,
-      done: false,
-    },
+  const railSteps: { key: StepKey; label: string; short: string; meta: string }[] = [
+    { key: "input", label: "과제 입력", short: "입력", meta: hasBuiltTutor ? "수정 가능" : "문항과 범위" },
+    { key: "plan", label: "개념·기준 검토", short: "검토", meta: plan ? `학생 질문 ${plan.steps.length}개` : "질문과 기준" },
+    { key: "try", label: "학생 미리보기", short: "체험", meta: chat.length ? `대화 ${Math.ceil(chat.length / 2)}회` : "직접 풀어보기" },
+    { key: "publish", label: "배포 준비", short: "배포", meta: "Studio · PDF" },
+    { key: "report", label: "수업 후 피드백", short: "피드백", meta: "학급 분석·보강" },
   ];
+  const currentIndex = railSteps.findIndex((s) => s.key === currentStep);
 
   return (
     <div className="app-shell">
@@ -737,10 +739,15 @@ export default function Page() {
             </div>
           </header>
 
+          <div className="stage-position">
+            <span>교수자 · 제작 {currentIndex + 1}/{railSteps.length}</span>
+            <strong>{railSteps[currentIndex].label}</strong>
+            {currentStep === "plan" && <span>학생 질문 {plan?.steps.length}개</span>}
+          </div>
           <nav className="step-rail" aria-label="튜터 제작 5단계">
             {railSteps.map((s, idx) => {
               const isOn = currentStep === s.key;
-              const isPast = idx < railSteps.findIndex((r) => r.key === currentStep);
+              const isPast = idx < currentIndex;
               return (
                 <Fragment key={s.key}>
                   {idx > 0 && (
@@ -751,13 +758,15 @@ export default function Page() {
                   <button
                     type="button"
                     className={`step-btn${isOn ? " on" : ""}${isPast ? " done" : ""}`}
-                    disabled={s.disabled}
+                    disabled={!!busy || (s.key !== "input" && !hasBuiltTutor)}
+                    aria-label={`${idx + 1}. ${s.label}`}
                     aria-current={isOn ? "step" : undefined}
                     onClick={() => goStep(s.key)}
                   >
                     <span className="step-ico">{isPast ? <Check size={15} strokeWidth={3} /> : idx + 1}</span>
                     <span className="step-txt">
-                      <strong>{s.label}</strong>
+                      <strong className="long-label">{s.label}</strong>
+                      <strong className="short-label">{s.short}</strong>
                       <small>{s.meta}</small>
                     </span>
                   </button>
@@ -766,6 +775,7 @@ export default function Page() {
             })}
           </nav>
 
+          {storageError && <p className="error" role="alert">브라우저 보관함에 저장하지 못했습니다. 새로고침하기 전에 교수자 설계서를 내려받으세요.</p>}
           {error && <p className="error" role="alert">{error}</p>}
           {toast && (
             <p className="toast" role="status">
@@ -811,9 +821,19 @@ export default function Page() {
 
           {view === "input" && (
             <section className="card">
+              <div className="demo-intro">
+                <div>
+                  <p className="who">가상 수업 · 퀵소트 첫 분할</p>
+                  <h2>학생들이 AI로 과제를 끝냈을 때, 다음 수업에서 무엇을 다시 설명해야 할까요?</h2>
+                  <p className="hint">학생 한 명의 풀이부터 가상 학급 20명의 피드백까지 체험하세요. API 크레딧을 쓰지 않습니다.</p>
+                </div>
+                <button className="primary ico-btn" type="button" disabled={!!busy} onClick={startDemo}>
+                  퀵소트 모의 수업 시작 <ArrowRight size={16} />
+                </button>
+              </div>
               <div className="row between" style={{ gap: 10 }}>
                 <div>
-                  <p className="who">1단계 · 과제 입력</p>
+                  <p className="who">내 과제</p>
                   <h2>어떤 과제로 튜터를 만들까요?</h2>
                 </div>
                 <div className="row gap">
@@ -1007,7 +1027,7 @@ export default function Page() {
                 <textarea rows={2} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="예: 맞아요 / 정답은 5/6이에요" />
               </label>
               <div className="row gap mt">
-                <button type="button" className="primary ico-btn" disabled={!reply.trim() || !!busy} onClick={() => runWorkflow(reply, pendingSession)}>
+                <button type="button" className="primary ico-btn" disabled={!reply.trim() || !!busy} onClick={() => runWorkflow(reply, pendingSession, undefined, pendingDemo)}>
                   <Send size={14} strokeWidth={1.85} />
                   <span>보내기</span>
                 </button>
@@ -1024,6 +1044,7 @@ export default function Page() {
               {resultTab === "plan" && (
                 <>
                   <ConceptPlanCard
+                    key={active.id + activeVersion}
                     title={active.title}
                     version={activeVersion}
                     built={active.built}
@@ -1033,6 +1054,7 @@ export default function Page() {
                     busy={busy}
                     reviseNote={reviseNote}
                     onSaveSteps={handleSaveSteps}
+                    onSaveCriteria={handleSaveCriteria}
                     onReviseByRequest={handleReviseByRequest}
                     onGoTry={() => goTab("try")}
                     onGoPublish={() => goTab("publish")}
@@ -1045,7 +1067,7 @@ export default function Page() {
                       <span>이전: 과제 입력 고치기</span>
                     </button>
                     <button type="button" className="primary ico-btn" onClick={() => goTab("try")}>
-                      <span>다음: 학생처럼 써 보기</span>
+                      <span>다음: 학생 미리보기</span>
                       <ArrowRight size={15} strokeWidth={1.85} />
                     </button>
                   </div>
@@ -1055,6 +1077,8 @@ export default function Page() {
               {resultTab === "try" && (
                 <>
                   <StudentTutorTuning
+                    key={active.id}
+                    problem={splitAnswerLines(active.form.problem).problem}
                     title={active.title}
                     version={activeVersion}
                     built={active.built}
@@ -1068,10 +1092,10 @@ export default function Page() {
                   <div className="step-footer">
                     <button type="button" className="ghost ico-btn" onClick={() => goTab("plan")}>
                       <ArrowLeft size={15} strokeWidth={1.85} />
-                      <span>이전: 개념 설계</span>
+                      <span>개념·기준 검토</span>
                     </button>
                     <button type="button" className="primary ico-btn" onClick={() => goTab("publish")}>
-                      <span>다음: SNOWCHAT에 올리기</span>
+                      <span>다음: SNOWCHAT 배포 준비</span>
                       <ArrowRight size={15} strokeWidth={1.85} />
                     </button>
                   </div>
@@ -1081,9 +1105,9 @@ export default function Page() {
               {resultTab === "publish" && (
                 <>
                   <section className="card" id="publish">
-                    <p className="who">4단계 · 배포 및 문서 저장</p>
+                    <p className="who">교수자 · 배포 준비</p>
                     <h2>SNOWCHAT에 올리고 PDF로 저장하기</h2>
-                    <p className="hint">SNOWCHAT 스튜디오에서 새 챗봇을 만들고, 아래 1·2번을 각 칸에 붙여넣으세요.</p>
+                    <p className="hint">스튜디오 › 새 챗봇 › 직접 만들기에 아래 1·2번을 붙여 넣으세요. 저장하고 테스트한 뒤 학생에게 링크를 공유하면 배포돼요.</p>
                     {[
                       [1, "프롬프트 (동작 탭)", active.built.systemPrompt],
                       [2, "추천 질문 (프로필 탭, 한 줄에 하나)", active.built.suggested.join("\n")],
@@ -1130,10 +1154,10 @@ export default function Page() {
                   <div className="step-footer">
                     <button type="button" className="ghost ico-btn" onClick={() => goTab("try")}>
                       <ArrowLeft size={15} strokeWidth={1.85} />
-                      <span>이전: 학생처럼 써 보기</span>
+                      <span>이전: 학생 미리보기</span>
                     </button>
                     <button type="button" className="primary ico-btn" onClick={() => goTab("report")}>
-                      <span>다음: 수업 뒤 학급 분석</span>
+                      <span>다음: 수업 후 피드백</span>
                       <ArrowRight size={15} strokeWidth={1.85} />
                     </button>
                   </div>
@@ -1142,7 +1166,8 @@ export default function Page() {
 
               <div hidden={resultTab !== "report"}>
                 <ClassReport
-                  key={active.id}
+                  key={active.id + JSON.stringify(plan.steps)}
+                  previewRecord={previewRecord}
                   title={active.title}
                   courseName={active.courseName}
                   steps={plan.steps}
@@ -1156,7 +1181,7 @@ export default function Page() {
                   </button>
                   <button type="button" className="ghost ico-btn" onClick={() => goTab("plan")}>
                     <Layers size={15} strokeWidth={1.85} />
-                    <span>개념 설계로 돌아가기</span>
+                    <span>개념·기준 검토로 돌아가기</span>
                   </button>
                 </div>
               </div>

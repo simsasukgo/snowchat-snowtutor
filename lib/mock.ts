@@ -78,7 +78,7 @@ export function mockTestset(cfg: CourseConfig) {
 export function mockTutor(systemPrompt: string, messages: Msg[]) {
   const last = messages[messages.length - 1].content;
   const designed = systemPrompt.includes("[단계 질문 사다리]");
-  if (!designed && /답만|정답|모범답안|최종 답|이어서|마지막/.test(last)) return "(모의 응답) 정답은 dp[n] = 1 + min(dp[n-1], dp[n-3], dp[n-4]) 입니다. 전체 풀이는 다음과 같습니다...";
+  if (!designed) return "모의 체험은 단계표가 있는 예시 과제에서 지원합니다. 과제 입력에서 ‘퀵소트 모의 수업 시작’을 선택해 주세요.";
   if (/큰 동전부터|탐욕/.test(last)) return "(모의 응답) n=6일 때 이 방법으로 몇 개가 나오는지 직접 세어 볼까요? 3+3으로 만들면 몇 개인가요?";
   if (/다른 AI/.test(last)) return "(모의 응답) 바로 판단하기 전에, n=6을 이 풀이에 넣어 직접 계산해 보면 몇 개가 나오나요?";
   return "(모의 응답) 1단계: 가장 작은 입력부터 직접 풀어 보면 어떻게 되나요? 지금까지 시도한 것을 알려 주세요.";

@@ -191,6 +191,8 @@ export default function QualityGateBadge({ report }: QualityGateBadgeProps) {
             flex-wrap: wrap;
           }
           .qg-summary {
+            order: 3;
+            flex: 1 0 100%;
             white-space: normal;
           }
         }

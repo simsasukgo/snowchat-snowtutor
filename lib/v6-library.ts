@@ -7,6 +7,7 @@ import {
   type V6Snapshot,
   type V6TutorProject,
 } from "./v6-types";
+import { resolveCriteria } from "./criteria";
 
 export const V6_LIBRARY_KEY = "snow-tutorlab-v6-library";
 export const LEGACY_V6_KEY = "snow-tutorlab-v6";
@@ -56,6 +57,7 @@ function makeSnapshot(built: Built, form: Form, note: string, history: V6Snapsho
 function normalizeBuilt(b: Built): Built {
   return {
     ...b,
+    criteria: resolveCriteria(b.plans[0]?.steps ?? [], b.criteria),
     extraRules: Array.isArray(b.extraRules) ? b.extraRules : [],
     notice: typeof b.notice === "string" && b.notice.trim() ? b.notice : V6_NOTICE,
   };
@@ -98,11 +100,14 @@ export function loadLibrary(): V6TutorProject[] {
   return migrateLegacyV6();
 }
 
-export function saveLibrary(projects: V6TutorProject[]): void {
-  if (!hasStorage()) return;
+export function saveLibrary(projects: V6TutorProject[]): boolean {
+  if (!hasStorage()) return false;
   try {
     window.localStorage.setItem(V6_LIBRARY_KEY, JSON.stringify(projects));
-  } catch {}
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function createProject(params: {

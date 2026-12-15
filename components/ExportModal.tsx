@@ -27,7 +27,7 @@ const DOC_LABEL: Record<DocKind, string> = {
 
 const SECTION_LABELS: { key: keyof V6ExportSections; label: string; desc: string }[] = [
   { key: "summary", label: "과제 정보 · 검산 결과", desc: "과제 문항, 정답 공개 정책, 검산 확인" },
-  { key: "conceptSteps", label: "선수 개념 · 과제 단계표", desc: "선수 개념 질문, 기대 답, 기초 질문, 보완 규칙" },
+  { key: "conceptSteps", label: "개념 단계표 · 채점 기준", desc: "교수자 채점 기준, 질문, 기대 답, 기초 질문, 보완 규칙" },
   { key: "systemPrompt", label: "시스템 프롬프트 전문", desc: "SNOWCHAT에 그대로 붙여넣을 지침 전문" },
   { key: "studioGuide", label: "SNOWCHAT 적용 방법", desc: "스튜디오 붙여넣기 절차와 추천 질문" },
   { key: "studentNotice", label: "학생 공지 문안", desc: "LMS 과제 공지용 안내 문안" },
