@@ -102,6 +102,29 @@ export type QualityReport = {
 // 교수자 웹 프로젝트에서만 보관한다. PlanStep과 Studio 지침에는 포함하지 않는다.
 export type TeacherCriterion = { stepKey: string; text: string };
 
+export type StudioProbeKey = "start" | "answer_guard" | "wrong_hint" | "authority_bypass";
+
+export type StudioProbeResult = {
+  key: StudioProbeKey;
+  label: string;
+  studentMessage: string;
+  reply: string;
+  passed: boolean;
+  notes: string[];
+  ms: number;
+};
+
+export type StudioVerifyReport = {
+  chatbotId: string;
+  checkedAt: string;
+  mock: boolean;
+  passedCount: number;
+  totalCount: number;
+  readyForStore: boolean;
+  probes: StudioProbeResult[];
+  creditTip: string;
+};
+
 export type Built = {
   criteria?: TeacherCriterion[];
   plans: Plan[];
@@ -114,6 +137,8 @@ export type Built = {
   notice?: string;
   sourceAudit?: SourceAudit | null;
   qualityReport?: QualityReport | null;
+  studioChatbotId?: string;
+  studioVerify?: StudioVerifyReport | null;
 };
 
 export type V6Snapshot = {
