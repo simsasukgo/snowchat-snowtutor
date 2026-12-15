@@ -275,9 +275,9 @@ export default function StudentTutorTuning({
           {currentId === null
             ? "메시지를 보내면 진행 단계가 여기에 표시돼요."
             : inFoundation
-              ? "학생이 막혀 더 쉬운 기초 질문으로 내려갔어요. 답하면 본 개념으로 돌아와요."
+              ? "학생이 막혀 기초 개념부터 확인하고 있어요. 이해를 확인하고 개념을 연결한 뒤 본 개념으로 올라옵니다."
               : lastTurn?.returned
-                ? "기초 질문을 마치고 본 개념으로 돌아왔어요."
+                ? "기초 개념을 확인·연결한 뒤 본 개념으로 돌아왔어요."
                 : stepName(currentId)}
         </span>
       </div>}
@@ -319,7 +319,7 @@ export default function StudentTutorTuning({
                     <div className="turn-flags">
                       {turns[i].stepId !== null && <span className="turn-step">{stepName(turns[i].stepId)}</span>}
                       {turns[i].foundation && <span className="turn-down"><CornerDownRight size={13} strokeWidth={1.85} aria-hidden="true" />기초 질문으로 내려감</span>}
-                      {turns[i].returned && <span className="turn-up"><CornerUpRight size={13} strokeWidth={1.85} aria-hidden="true" />본 개념으로 복귀</span>}
+                      {turns[i].returned && <span className="turn-up"><CornerUpRight size={13} strokeWidth={1.85} aria-hidden="true" />개념 연결 후 복귀</span>}
                     </div>
                   )}
                   <div className="bubble assistant">{renderReply(m.content)}</div>
