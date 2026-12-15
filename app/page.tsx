@@ -704,10 +704,10 @@ export default function Page() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const railSteps: { key: StepKey; label: string; short: string; meta: string }[] = [
+  const railSteps: { key: StepKey; label: string; short: string; meta: string; optional?: boolean }[] = [
     { key: "input", label: "과제 입력", short: "입력", meta: hasBuiltTutor ? "수정 가능" : "문항과 범위" },
     { key: "plan", label: "개념·기준 검토", short: "검토", meta: plan ? `학생 질문 ${plan.steps.length}개` : "질문과 기준" },
-    { key: "try", label: "학생 미리보기", short: "체험", meta: chat.length ? `대화 ${Math.ceil(chat.length / 2)}회` : "직접 풀어보기" },
+    { key: "try", label: "학생 미리보기", short: "체험", meta: chat.length ? `대화 ${Math.ceil(chat.length / 2)}회` : "선택 · 미리 체험", optional: true },
     { key: "publish", label: "배포 준비", short: "배포", meta: "Studio · PDF" },
     { key: "report", label: "수업 후 피드백", short: "피드백", meta: "학급 분석·보강" },
   ];
@@ -783,7 +783,8 @@ export default function Page() {
             {railSteps.map((s, idx) => {
               const isOn = currentStep === s.key;
               const isDisabled = !!busy || (s.key !== "input" && !hasBuiltTutor);
-              const isDone = !isDisabled && isStepDone(s.key);
+              // 번호는 항상 숫자로 두고, 실제 활동이 있었던 단계만 번호 옆 작은 점으로 은은하게 표시합니다.
+              const isDone = !isDisabled && !isOn && s.key !== "input" && isStepDone(s.key);
               return (
                 <Fragment key={s.key}>
                   {idx > 0 && (
@@ -793,18 +794,22 @@ export default function Page() {
                   )}
                   <button
                     type="button"
-                    className={`step-btn${isOn ? " on" : isDone ? " done" : !isDisabled ? " ready" : ""}`}
+                    className={`step-btn${isOn ? " on" : !isDisabled ? " ready" : ""}${isDone ? " done" : ""}`}
                     disabled={isDisabled}
-                    aria-label={`${idx + 1}. ${s.label}${isDone ? " (완료)" : ""}`}
+                    aria-label={`${idx + 1}. ${s.label}${s.optional ? " (선택)" : ""}${isDone ? " (활동 있음)" : ""}`}
                     aria-current={isOn ? "step" : undefined}
                     onClick={() => goStep(s.key)}
                   >
-                    <span className="step-ico">{!isOn && isDone ? <Check size={14} strokeWidth={2.8} /> : idx + 1}</span>
+                    <span className="step-ico">
+                      {idx + 1}
+                      {isDone && <span className="step-dot" aria-hidden="true" />}
+                    </span>
                     <span className="step-txt">
                       <strong className="long-label">{s.label}</strong>
                       <strong className="short-label">{s.short}</strong>
                       <small>{s.meta}</small>
                     </span>
+                    {s.optional && <span className="step-opt">선택</span>}
                   </button>
                 </Fragment>
               );
