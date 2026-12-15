@@ -25,6 +25,8 @@ import ConceptPlanCard from "@/components/ConceptPlanCard";
 import ClassReport from "@/components/ClassReport";
 import ExportModal from "@/components/ExportModal";
 import MaterialUploadBox from "@/components/MaterialUploadBox";
+import StudioVerifyPanel from "@/components/StudioVerifyPanel";
+import StudioVisualGuide from "@/components/StudioVisualGuide";
 import StudentTutorTuning, { type TunedMsg } from "@/components/StudentTutorTuning";
 import TutorSidebar from "@/components/TutorSidebar";
 import { splitAnswerLines } from "@/lib/answer-lines";
@@ -53,6 +55,7 @@ import {
   type Built,
   type Form,
   type PlanStep,
+  type StudioVerifyReport,
   type TeacherCriterion,
   type V6TutorProject,
 } from "@/lib/v6-types";
@@ -654,6 +657,14 @@ export default function Page() {
     await runWorkflow(professorMessage(followupForm), null, followupForm, active.built.mock);
   };
 
+  const handleStudioVerified = (chatbotId: string, report: StudioVerifyReport) => {
+    if (!active) return;
+    const nextBuilt: Built = { ...active.built, studioChatbotId: chatbotId, studioVerify: report };
+    const updated: V6TutorProject = { ...active, built: nextBuilt, updatedAt: new Date().toISOString() };
+    setProjects((prev) => upsertProject(prev, updated));
+    markDone("publish", true, active.id);
+  };
+
   const quickProfessorPdf = () => {
     if (!exportPayload) return;
     markDone("publish");
@@ -1155,6 +1166,9 @@ export default function Page() {
                       </a>
                       <span className="hint">순서: + 직접 만들기 → 동작 탭(1번) · 프로필 탭(2번) 저장 → 공유 탭 링크 복사</span>
                     </div>
+                    <div className="mt">
+                      <StudioVisualGuide />
+                    </div>
                     <div className="field mt">
                       <div className="publish-head">
                         <span className="num-pill">1</span>
@@ -1192,9 +1206,23 @@ export default function Page() {
                       <pre>{notice}</pre>
                       <div className="row end"><Copy text={notice} label="학생 안내 문안 복사" onCopied={() => markDone("publish")} /></div>
                     </div>
-                    <div className="field pdf-callout mt">
+                    <div className="field mt">
                       <div className="publish-head">
                         <span className="num-pill">4</span>
+                        <b>실제 SNOWCHAT 챗봇 자동 검증 · 스토어 게시 준비</b>
+                      </div>
+                      <StudioVerifyPanel
+                        key={active.id}
+                        plan={plan}
+                        initialChatbotId={active.built.studioChatbotId}
+                        initialReport={active.built.studioVerify ?? null}
+                        onVerified={handleStudioVerified}
+                        disabled={!!busy}
+                      />
+                    </div>
+                    <div className="field pdf-callout mt">
+                      <div className="publish-head">
+                        <span className="num-pill">5</span>
                         <b>PDF로 저장 · 문서 내려받기</b>
                       </div>
                       <p className="hint">교수자용 설계서와 학생용 가이드를 A4 PDF로 저장해요.</p>

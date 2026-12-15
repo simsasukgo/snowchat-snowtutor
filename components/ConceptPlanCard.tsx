@@ -177,7 +177,7 @@ export default function ConceptPlanCard({
       </div>
 
       <p className="hint mt-sm">
-        학생은 아래 개념을 위에서부터 하나씩 확인받은 뒤 과제를 풀어요. 막히면 더 쉬운 질문으로 내려갑니다.
+        학생은 아래 개념을 위에서부터 하나씩 확인받은 뒤 과제를 풀어요. 막히면 학생 수준에 맞춰 기초 개념부터 확인·연결한 뒤 본 개념으로 올라옵니다.
         {built.mock && " (모의 응답)"}
       </p>
 
@@ -240,7 +240,7 @@ export default function ConceptPlanCard({
             <ChevronRight className="flow-arrow" size={13} strokeWidth={1.85} aria-hidden="true" />
             {branchCount > 0 && (
               <>
-                <span className="flow-pill is-branch">막히면 기초 질문 분기 {branchCount}곳</span>
+                <span className="flow-pill is-branch">막히면 수준 맞춤 보강 {branchCount}곳</span>
                 <ChevronRight className="flow-arrow" size={13} strokeWidth={1.85} aria-hidden="true" />
               </>
             )}
@@ -278,7 +278,7 @@ export default function ConceptPlanCard({
                     <div className="flow-head">
                       <p className="flow-title">{s.concept || s.goal || `${s.id}단계`}</p>
                       <span className="flow-badge">선수 개념 {i + 1}</span>
-                      {hasBranch && <span className="flow-badge is-branch">기초 분기 대비</span>}
+                      {hasBranch && <span className="flow-badge is-branch">수준 맞춤 보강</span>}
                       <SourceBadge step={s} isTask={false} />
                     </div>
                     <p className="flow-label">학생에게 먼저 묻는 질문</p>
@@ -287,12 +287,12 @@ export default function ConceptPlanCard({
                       <div className="foundation-branch">
                         <span className="foundation-tag">
                           <CornerDownRight size={13} strokeWidth={1.85} aria-hidden="true" />
-                          막히면 더 쉬운 기초 질문으로
+                          막히면 수준에 맞춰 기초 개념부터 확인
                         </span>
                         <p className="foundation-question">{s.foundation!.question}</p>
                         <span className="foundation-return">
                           <CornerUpRight size={13} strokeWidth={1.85} aria-hidden="true" />
-                          답하면 본 개념으로 복귀
+                          이해를 확인하고 개념을 연결한 뒤 본 개념으로 단계적 복귀
                         </span>
                       </div>
                     )}
